@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>OmniBeat Games — שרת המשחקים</title>
+<style>
+  :root {
+    --bg: #070a12; --card: #111624; --border: rgba(255,255,255,0.09);
+    --accent: #38e8ff; --accent2: #8b5cf6; --text: #f8fafc; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, sans-serif; min-height: 100vh; }
+  header {
+    position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px);
+    background: rgba(7, 10, 18, 0.85); border-bottom: 1px solid var(--border);
+    padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 900; font-size: 18px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #050a14;
+  }
+  .brand h1 { font-size: 19px; font-weight: 900; }
+  .brand small { display: block; color: var(--accent); font-size: 11px; font-weight: 600; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 9px 15px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+  }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #040914; border: none; }
+  .btn:hover { transform: translateY(-1px); opacity: 0.94; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 18px 60px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; align-items: center; }
+  input[type=search] {
+    flex: 1; min-width: 220px; background: var(--card); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 16px; border-radius: 14px; font-size: 14px; outline: none;
+  }
+  input[type=search]:focus { border-color: var(--accent); }
+  .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .chip {
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); color: #04101d; border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+    display: flex; flex-direction: column; transition: transform 0.16s, border-color 0.16s;
+  }
+  .card:hover { transform: translateY(-3px); border-color: rgba(56,232,255,0.45); }
+  .cover { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: linear-gradient(135deg,#181f38,#0f172a); display: block; }
+  .body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; font-weight: 700; }
+  .tag { background: rgba(56,232,255,0.14); color: var(--accent); padding: 3px 8px; border-radius: 6px; }
+  .tag.dim { background: rgba(255,255,255,0.07); color: var(--muted); }
+  .title { font-size: 16px; font-weight: 800; }
+  .desc { font-size: 12.5px; color: var(--muted); line-height: 1.45; flex: 1; }
+  .card-foot { display: flex; gap: 8px; padding-top: 6px; }
+  .card-foot .btn { flex: 1; justify-content: center; padding: 9px 10px; font-size: 12.5px; }
+  #playerModal {
+    position: fixed; inset: 0; background: #000; z-index: 100; display: none; flex-direction: column;
+  }
+  #playerModal.open { display: flex; }
+  .pbar {
+    display: flex; justify-content: space-between; align-items: center; padding: 10px 16px;
+    background: #0d1220; border-bottom: 1px solid var(--border);
+  }
+  iframe { flex: 1; border: 0; width: 100%; background: #000; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 15px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #141d31; border: 1px solid var(--accent); color: #fff; padding: 10px 18px;
+    border-radius: 12px; font-size: 13px; font-weight: 700; display: none; z-index: 200;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">G</div>
+    <div>
+      <h1 id="portalTitle">OmniBeat Games</h1>
+      <small>הזרמה ישירה והורדה לאופליין לאפליקציה</small>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn" id="copyCatalogBtn">העתק קישור לאפליקציה</button>
+    <a class="btn primary" href="admin.html">התחברות מנהל והעלאה</a>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <input id="searchInput" type="search" placeholder="חפש משחק לפי שם או תיאור..." />
+  </div>
+  <div class="cats" id="catsBar"></div>
+  <div class="grid" id="gamesGrid"></div>
+  <div class="empty" id="emptyState" style="display:none;">לא נמצאו משחקים תואמים.</div>
+</main>
+
+<div id="playerModal">
+  <div class="pbar">
+    <strong id="playerTitle">משחק</strong>
+    <button class="btn" id="closePlayer">סגור משחק</button>
+  </div>
+  <iframe id="playerFrame" allow="autoplay; fullscreen; gamepad"></iframe>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const grid = document.getElementById('gamesGrid');
+const catsBar = document.getElementById('catsBar');
+const emptyState = document.getElementById('emptyState');
+const searchInput = document.getElementById('searchInput');
+const playerModal = document.getElementById('playerModal');
+const playerFrame = document.getElementById('playerFrame');
+const playerTitle = document.getElementById('playerTitle');
+let allGames = [], activeCat = 'הכל';
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 2800);
+}
+
+document.getElementById('copyCatalogBtn').addEventListener('click', () => {
+  const url = new URL('catalog.json', window.location.href).href;
+  navigator.clipboard.writeText(url).then(() => showToast('הקישור הועתק! הדבק אותו במקורות המשחקים באפליקציה.'));
+});
+
+document.getElementById('closePlayer').addEventListener('click', () => {
+  playerFrame.src = 'about:blank';
+  playerModal.classList.remove('open');
+});
+
+function renderCats() {
+  const cats = ['הכל', ...Array.from(new Set(allGames.map(g => g.category).filter(Boolean)))];
+  catsBar.innerHTML = '';
+  cats.forEach(cat => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (cat === activeCat ? ' active' : '');
+    b.textContent = cat;
+    b.onclick = () => { activeCat = cat; renderCats(); renderGames(); };
+    catsBar.appendChild(b);
+  });
+}
+
+function renderGames() {
+  const q = searchInput.value.trim().toLowerCase();
+  const list = allGames.filter(g => {
+    const catOk = activeCat === 'הכל' || g.category === activeCat;
+    const txt = `${g.title || ''} ${g.titleEn || ''} ${g.description || ''} ${g.category || ''}`.toLowerCase();
+    return catOk && (!q || txt.includes(q));
+  });
+  grid.innerHTML = '';
+  emptyState.style.display = list.length ? 'none' : 'block';
+  list.forEach(g => {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `
+      <img class="cover" src="${g.coverUrl ? g.coverUrl + (g.coverUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1') : ''}" alt="${g.title}" onerror="this.style.opacity='0.2'" />
+      <div class="body">
+        <div class="meta">
+          <span class="tag">${g.category || 'משחק'}</span>
+          <span class="tag dim">v${g.version || '1.0'}</span>
+          ${g.sizeMb ? `<span class="tag dim">${g.sizeMb} MB</span>` : ''}
+        </div>
+        <div class="title">${g.title}</div>
+        <div class="desc">${g.description || ''}</div>
+        <div class="card-foot">
+          <button class="btn primary play-btn">שחק עכשיו</button>
+          ${g.offlineZipUrl ? `<a class="btn" href="${g.offlineZipUrl}" download="${g.id}.zip">ZIP אופליין</a>` : ''}
+        </div>
+      </div>`;
+    el.querySelector('.play-btn').onclick = () => {
+      playerTitle.textContent = g.title;
+      playerFrame.src = g.playUrl + (g.playUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1');
+      playerModal.classList.add('open');
+    };
+    grid.appendChild(el);
+  });
+}
+
+searchInput.addEventListener('input', renderGames);
+
+fetch('catalog.json?t=' + Date.now())
+  .then(r => r.json())
+  .then(data => {
+    if (data.portalName) document.getElementById('portalTitle').textContent = data.portalName;
+    allGames = Array.isArray(data.games) ? data.games : [];
+    renderCats();
+    renderGames();
+  })
+  .catch(() => { emptyState.textContent = 'לא ניתן לטעון את catalog.json כרגע.'; emptyState.style.display = 'block'; });
+</script>
+</body>
+</html>
