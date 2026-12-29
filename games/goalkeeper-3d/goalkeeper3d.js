@@ -1,0 +1,1756 @@
+/* ============================================================================
+ * OmniBeat Keeper Pro 3D — Photorealistic 3D Sprite Penalty Goalkeeper
+ * Scrolling OmniBeat Stadium LED Boards + 4 Dedicated Striker AI Engines
+ * Real Magnus Curve Physics + Rippling Net + Streamed & Offline Sports Audio
+ * ============================================================================ */
+(() => {
+  'use strict';
+
+  // --------------------------------------------------------------------------
+  // 1. FIFA 3D GOAL & PITCH CONSTANTS + 3 STADIUM ATMOSPHERES
+  //    Goal width: 7.32m (x ∈ [-3.66, +3.66]) | Crossbar height: 2.44m (y ∈ [0, 2.44])
+  //    Penalty spot: z = 11.0m | Goal line: z = 0.0m | Perimeter LED wall: z = 16.5m
+  // --------------------------------------------------------------------------
+  const GOAL = {
+    halfW: 3.66,
+    height: 2.44,
+    postR: 0.075,
+    ballR: 0.135,
+    spotZ: 11.0,
+    ledZ: 16.8,
+    gloveReachX: 0.62,
+    gloveReachY: 0.44
+  };
+
+  const ATMOSPHERES = {
+    night: {
+      name: 'לילה באלופות',
+      shortName: 'לילה',
+      skyTop: '#050a16',
+      skyMid: '#0d1a33',
+      skyHor: '#172b4c',
+      standBg: '#0c1424',
+      grassA: '#0f6a33',
+      grassB: '#0c592a',
+      floodlightAlpha: 0.28,
+      ledGlow: 1.0,
+      crowdFlashes: true
+    },
+    sunset: {
+      name: 'שקיעת דרבי',
+      shortName: 'שקיעה',
+      skyTop: '#1b1130',
+      skyMid: '#5a2842',
+      skyHor: '#d97736',
+      standBg: '#23162a',
+      grassA: '#177535',
+      grassB: '#12612b',
+      floodlightAlpha: 0.18,
+      ledGlow: 0.92,
+      crowdFlashes: true
+    },
+    day: {
+      name: 'יום קלאסי',
+      shortName: 'יום',
+      skyTop: '#1d4ed8',
+      skyMid: '#38bdf8',
+      skyHor: '#bae6fd',
+      standBg: '#1e293b',
+      grassA: '#1c8c42',
+      grassB: '#167636',
+      floodlightAlpha: 0.05,
+      ledGlow: 0.78,
+      crowdFlashes: false
+    }
+  };
+  const ATMOS_KEYS = ['night', 'sunset', 'day'];
+  const MODE_KEYS = ['shootout', 'survival', 'practice'];
+  const MODE_LABELS = { shootout: 'דו-קרב 5', survival: 'הישרדות', practice: 'אימון' };
+
+  // --------------------------------------------------------------------------
+  // 2. DOM REFERENCES
+  // --------------------------------------------------------------------------
+  const canvas = document.getElementById('pitchCanvas');
+  const ctx = canvas.getContext('2d');
+  const dom = {
+    stadiumStage: document.getElementById('stadiumStage'),
+    stageToast: document.getElementById('stageToast'),
+    topSub: document.getElementById('topSub'),
+    btnAtmos: document.getElementById('btnAtmos'),
+    atmosTopLbl: document.getElementById('atmosTopLbl'),
+    btnSound: document.getElementById('btnSound'),
+    soundSvg: document.getElementById('soundSvg'),
+    btnMenu: document.getElementById('btnMenu'),
+    topPlayerCard: document.getElementById('topPlayerCard'),
+    topPlayerName: document.getElementById('topPlayerName'),
+    topEloBadge: document.getElementById('topEloBadge'),
+    topPlayerStatus: document.getElementById('topPlayerStatus'),
+    topDelta: document.getElementById('topDelta'),
+    topScore: document.getElementById('topScore'),
+    botPlayerCard: document.getElementById('botPlayerCard'),
+    botPlayerName: document.getElementById('botPlayerName'),
+    speedBadge: document.getElementById('speedBadge'),
+    botPlayerStatus: document.getElementById('botPlayerStatus'),
+    botDelta: document.getElementById('botDelta'),
+    botScore: document.getElementById('botScore'),
+    kickDots: document.getElementById('kickDots'),
+    evalSaveFill: document.getElementById('evalSaveFill'),
+    evalLabel: document.getElementById('evalLabel'),
+    historyRibbon: document.getElementById('historyRibbon'),
+    btnPause: document.getElementById('btnPause'),
+    pauseIcoWrap: document.getElementById('pauseIcoWrap'),
+    pauseLbl: document.getElementById('pauseLbl'),
+    btnModeQuick: document.getElementById('btnModeQuick'),
+    modeQuickLbl: document.getElementById('modeQuickLbl'),
+    btnAimAssist: document.getElementById('btnAimAssist'),
+    assistLbl: document.getElementById('assistLbl'),
+    btnRestart: document.getElementById('btnRestart'),
+    setupModal: document.getElementById('setupModal'),
+    btnCloseSetup: document.getElementById('btnCloseSetup'),
+    diffChoices: document.getElementById('diffChoices'),
+    modeChoices: document.getElementById('modeChoices'),
+    atmosChoices: document.getElementById('atmosChoices'),
+    statSaves: document.getElementById('statSaves'),
+    statStreak: document.getElementById('statStreak'),
+    statFastest: document.getElementById('statFastest'),
+    btnPlayNow: document.getElementById('btnPlayNow'),
+    endModal: document.getElementById('endModal'),
+    endTitle: document.getElementById('endTitle'),
+    endSub: document.getElementById('endSub'),
+    endSavesNum: document.getElementById('endSavesNum'),
+    endGoalsNum: document.getElementById('endGoalsNum'),
+    endAiLbl: document.getElementById('endAiLbl'),
+    endMaxKmh: document.getElementById('endMaxKmh'),
+    endCatches: document.getElementById('endCatches'),
+    endBestStreak: document.getElementById('endBestStreak'),
+    btnRematch: document.getElementById('btnRematch'),
+    btnEndMenu: document.getElementById('btnEndMenu')
+  };
+
+  // --------------------------------------------------------------------------
+  // 3. 3D SPRITE LOADER (Soccer Ball x4, Gloves x2, Striker x3, OmniBeat LED x2, Grass)
+  // --------------------------------------------------------------------------
+  const SPRITES = {};
+  const SPRITE_LIST = [
+    ['ball_0', 'sprites/ball_0.png'],
+    ['ball_1', 'sprites/ball_1.png'],
+    ['ball_2', 'sprites/ball_2.png'],
+    ['ball_3', 'sprites/ball_3.png'],
+    ['glove_l', 'sprites/glove_left.png'],
+    ['glove_r', 'sprites/glove_right.png'],
+    ['striker_idle', 'sprites/striker_idle.png'],
+    ['striker_run', 'sprites/striker_run.png'],
+    ['striker_kick', 'sprites/striker_kick.png'],
+    ['ad_main', 'sprites/ad_omnibeat_main.png'],
+    ['ad_suite', 'sprites/ad_omnibeat_suite.png'],
+    ['grass', 'sprites/grass_turf.png']
+  ];
+  for (const [k, src] of SPRITE_LIST) {
+    const im = new Image();
+    im.src = src;
+    SPRITES[k] = im;
+  }
+  function spriteReady(k) {
+    const im = SPRITES[k];
+    return im && im.complete && im.naturalWidth > 0;
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. REAL STREAMED EXTERNAL + OFFLINE SPORTS AUDIO ENGINE (sounds.json)
+  // --------------------------------------------------------------------------
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.manifest = null;
+      this.buffers = {};
+      this.htmlFallback = {};
+      this.loadingStarted = false;
+      this.isOfflineHost = (location.hostname === 'omnibeat-offline.local');
+      this.preloadManifest();
+    }
+    ensureContext() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      return this.ctx;
+    }
+    unlock() {
+      const c = this.ensureContext();
+      if (c && c.state === 'suspended') c.resume().catch(() => {});
+      if (!this.loadingStarted) this.preloadManifest();
+      else if (this.manifest && Object.keys(this.buffers).length === 0) this.loadAllFromManifest(this.manifest);
+    }
+    preloadManifest() {
+      if (this.loadingStarted) return;
+      this.loadingStarted = true;
+      fetch('sounds.json?v=1.0')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((mf) => {
+          if (!mf) return;
+          this.manifest = mf;
+          this.loadAllFromManifest(mf);
+        })
+        .catch(() => {});
+    }
+    async loadAllFromManifest(mf) {
+      for (const [key, cfg] of Object.entries(mf)) {
+        if (this.buffers[key]) continue;
+        const candidates = [];
+        if (cfg.local) candidates.push(cfg.local);
+        if (!this.isOfflineHost && Array.isArray(cfg.urls)) {
+          for (const u of cfg.urls) candidates.push(u);
+        }
+        let decoded = false;
+        for (const url of candidates) {
+          try {
+            const resp = await fetch(url, { mode: 'cors' });
+            if (!resp.ok) continue;
+            const ab = await resp.arrayBuffer();
+            if (!ab || ab.byteLength < 256) continue;
+            const ctx = this.ensureContext();
+            if (!ctx) break;
+            const buf = await new Promise((resolve, reject) => {
+              const p = ctx.decodeAudioData(ab.slice(0), resolve, reject);
+              if (p && typeof p.then === 'function') p.then(resolve, reject);
+            });
+            const offset = this.detectAttackOffset(buf);
+            const maxDur = cfg.maxDur || Math.min(1.8, buf.duration);
+            this.buffers[key] = {
+              buffer: buf,
+              offset,
+              dur: Math.min(maxDur, Math.max(0.06, buf.duration - offset)),
+              gain: cfg.gain || 0.85
+            };
+            decoded = true;
+            break;
+          } catch (_) {
+            if (url.startsWith('http') && !this.htmlFallback[key]) {
+              this.htmlFallback[key] = url;
+            }
+          }
+        }
+        if (!decoded && this.isOfflineHost && cfg.local) {
+          this.htmlFallback[key] = cfg.local;
+        }
+      }
+    }
+    detectAttackOffset(buf) {
+      try {
+        const ch = buf.getChannelData(0);
+        const sr = buf.sampleRate || 44100;
+        const limit = Math.min(ch.length, Math.floor(sr * 0.45));
+        for (let i = 0; i < limit; i += 4) {
+          if (Math.abs(ch[i]) > 0.025) return Math.max(0, (i - Math.floor(sr * 0.002)) / sr);
+        }
+      } catch (_) {}
+      return 0;
+    }
+    playSample(key, vol = 0.85, rate = 1.0, panX = 0) {
+      const entry = this.buffers[key];
+      if (entry && this.ctx) {
+        try {
+          const t = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = entry.buffer;
+          src.playbackRate.setValueAtTime(Math.max(0.65, Math.min(1.75, rate)), t);
+          const g = this.ctx.createGain();
+          const finalVol = Math.min(1.2, Math.max(0.05, vol * entry.gain));
+          const playDur = entry.dur / Math.max(0.65, rate);
+          g.gain.setValueAtTime(finalVol, t);
+          if (playDur > 0.04) {
+            g.gain.setValueAtTime(finalVol, t + Math.max(0.01, playDur - 0.025));
+            g.gain.exponentialRampToValueAtTime(0.001, t + playDur);
+          }
+          if (typeof this.ctx.createStereoPanner === 'function') {
+            const p = this.ctx.createStereoPanner();
+            p.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, panX)), t);
+            src.connect(g); g.connect(p); p.connect(this.ctx.destination);
+          } else {
+            src.connect(g); g.connect(this.ctx.destination);
+          }
+          src.start(t, entry.offset, entry.dur + 0.01);
+          return true;
+        } catch (_) {}
+      }
+      const fb = this.htmlFallback[key];
+      if (fb) {
+        try {
+          const a = new Audio(fb);
+          a.volume = Math.min(1, Math.max(0.05, vol * 0.82));
+          a.playbackRate = Math.max(0.7, Math.min(1.4, rate));
+          a.play().catch(() => {});
+          return true;
+        } catch (_) {}
+      }
+      return false;
+    }
+    vibrate(ms) {
+      try {
+        if (window.OmniBeatGameBridge && typeof window.OmniBeatGameBridge.vibrate === 'function') {
+          window.OmniBeatGameBridge.vibrate(ms);
+        } else if (navigator.vibrate) {
+          navigator.vibrate(ms);
+        }
+      } catch (_) {}
+    }
+    // Realistic Referee Pea-Whistle (trill-modulated dual sine)
+    playRefereeWhistle() {
+      if (this.muted) return;
+      this.unlock();
+      if (!this.ctx) return;
+      try {
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2880, t);
+        osc.frequency.linearRampToValueAtTime(3040, t + 0.16);
+        lfo.frequency.setValueAtTime(34, t);
+        lfoGain.gain.setValueAtTime(110, t);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.16, t + 0.025);
+        gain.gain.setValueAtTime(0.15, t + 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t); lfo.start(t);
+        osc.stop(t + 0.32); lfo.stop(t + 0.32);
+      } catch (_) {}
+    }
+    playKick(power = 0.8) {
+      if (this.muted) return;
+      this.unlock();
+      this.vibrate(14);
+      if (this.playSample('kick', 0.72 + power * 0.28, 0.92 + power * 0.18, 0)) return;
+      this.playThump(165, 58, 0.11, 0.35);
+    }
+    playSave(isCleanCatch, panX = 0) {
+      if (this.muted) return;
+      this.unlock();
+      this.vibrate(isCleanCatch ? 32 : 24);
+      if (isCleanCatch) {
+        if (!this.playSample('glove_catch', 0.95, 1.02, panX)) this.playThump(240, 90, 0.08, 0.32);
+      } else {
+        if (!this.playSample('glove_parry', 0.95, 1.08, panX)) this.playThump(300, 120, 0.09, 0.30);
+      }
+      setTimeout(() => this.playSample('crowd_cheer', 0.62, 1.0, 0), 140);
+    }
+    playPostClang(panX = 0) {
+      if (this.muted) return;
+      this.unlock();
+      this.vibrate(28);
+      this.playSample('post_clang', 0.95, 1.18, panX);
+      if (!this.ctx) return;
+      // Add metallic ring harmonic overtone for realistic aluminum goalpost PING!
+      const t = this.ctx.currentTime;
+      [620, 1180].forEach((f, idx) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(idx === 0 ? 0.18 : 0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(t); o.stop(t + 0.45);
+      });
+    }
+    playGoalConceded(panX = 0) {
+      if (this.muted) return;
+      this.unlock();
+      this.vibrate(38);
+      if (!this.playSample('net_goal', 0.95, 0.96, panX)) this.playThump(130, 48, 0.22, 0.32);
+    }
+    playUiPop() {
+      if (this.muted) return;
+      this.unlock();
+      this.playSample('ui_pop', 0.55, 1.05, 0);
+    }
+    playThump(f1, f2, dur, vol) {
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f1, t);
+      o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.01);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+  }
+  const sound = new SoundEngine();
+
+  // --------------------------------------------------------------------------
+  // 5. FOUR SEPARATE DEDICATED STRIKER AI ENGINES (Novice / Tactical / Master / Grandmaster)
+  //    Each returns a complete 3D shot plan:
+  //    { targetX, targetY, flightTime, curveAx, dipAy, shotLabel, feintSign, stutterDelay, statusText }
+  // --------------------------------------------------------------------------
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  // ENGINE 1: NOVICE STRIKER (ELO 850) — Honest Run-Up, Straight Gentle Shots
+  class NoviceStrikerAI {
+    constructor() {
+      this.id = 'novice';
+      this.name = 'חלוץ AI מתחיל';
+      this.elo = 'ELO 850';
+      this.scoreMult = 1.0;
+    }
+    planShot(keeper, history) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const targetX = side * rand(0.95, 2.55);
+      const targetY = rand(0.42, 1.65);
+      const flightTime = rand(0.84, 0.98); // ~74–86 km/h comfortable pace
+      return {
+        targetX,
+        targetY,
+        flightTime,
+        curveAx: 0.0,
+        dipAy: 0.0,
+        feintSign: Math.sign(targetX), // Honest body lean telegraph!
+        stutterDelay: 0.0,
+        shotLabel: 'בעיטה ישרה',
+        statusText: targetX < 0 ? 'מכוון לשמאל...' : 'מכוון לימין...'
+      };
+    }
+  }
+
+  // ENGINE 2: TACTICAL STRIKER (ELO 1450) — Corner Hunter + Mild Curlers
+  class TacticalStrikerAI {
+    constructor() {
+      this.id = 'tactical';
+      this.name = 'חלוץ AI טקטיקן';
+      this.elo = 'ELO 1450';
+      this.scoreMult = 1.4;
+    }
+    planShot(keeper, history) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const high = Math.random() < 0.45;
+      const targetX = side * rand(1.95, 3.18);
+      const targetY = high ? rand(1.55, 2.12) : rand(0.28, 0.92);
+      const useCurve = Math.random() < 0.45;
+      const curveAx = useCurve ? (-side * rand(2.6, 4.6)) : 0;
+      const flightTime = rand(0.68, 0.80); // ~88–104 km/h
+      return {
+        targetX,
+        targetY,
+        flightTime,
+        curveAx,
+        dipAy: 0,
+        feintSign: Math.random() < 0.7 ? side : -side,
+        stutterDelay: 0,
+        shotLabel: useCurve ? 'בעיטה מסובבת' : (high ? 'פינה גבוהה' : 'שטוחה לפינה'),
+        statusText: useCurve ? 'מתכנן סיבוב לפינה...' : 'בוחן את הפינות...'
+      };
+    }
+  }
+
+  // ENGINE 3: MASTER STRIKER (ELO 2050) — Reads Keeper Lean + Banana Curves + Panenka Chips!
+  class MasterStrikerAI {
+    constructor() {
+      this.id = 'master';
+      this.name = 'חלוץ AI אמן';
+      this.elo = 'ELO 2050';
+      this.scoreMult = 2.0;
+    }
+    planShot(keeper, history) {
+      // Exploit early goalkeeper lean!
+      const keeperBias = Math.abs(keeper.x) > 0.45 ? Math.sign(keeper.x) : 0;
+      const side = keeperBias !== 0 && Math.random() < 0.78 ? -keeperBias : (Math.random() < 0.5 ? -1 : 1);
+      const roll = Math.random();
+
+      if (roll < 0.18) {
+        // Cheeky Panenka lob down the center!
+        return {
+          targetX: rand(-0.65, 0.65),
+          targetY: rand(1.65, 2.15),
+          flightTime: rand(0.96, 1.08),
+          curveAx: 0,
+          dipAy: -3.2,
+          feintSign: side,
+          stutterDelay: 0.16,
+          shotLabel: 'פננקה קשתית',
+          statusText: 'מסתיר את כיוון הבעיטה...'
+        };
+      }
+      if (roll < 0.58) {
+        // Sweeping Banana Curve into the far corner!
+        const targetX = side * rand(2.55, 3.36);
+        const targetY = rand(0.95, 2.16);
+        return {
+          targetX,
+          targetY,
+          flightTime: rand(0.58, 0.68),
+          curveAx: side * rand(5.2, 7.6), // Starts inside then bends violently outward to corner!
+          dipAy: -1.4,
+          feintSign: -side, // Deceptive body fake!
+          stutterDelay: 0.12,
+          shotLabel: 'בננה לחיבור',
+          statusText: 'מכין בעיטת בננה!'
+        };
+      }
+      // Laser driven rocket
+      return {
+        targetX: side * rand(2.40, 3.32),
+        targetY: Math.random() < 0.55 ? rand(1.68, 2.18) : rand(0.24, 0.75),
+        flightTime: rand(0.54, 0.63),
+        curveAx: -side * rand(1.8, 3.2),
+        dipAy: 0,
+        feintSign: -side,
+        stutterDelay: 0.08,
+        shotLabel: 'טיל לפינה',
+        statusText: 'מריץ תנופה חזקה!'
+      };
+    }
+  }
+
+  // ENGINE 4: GRANDMASTER STRIKER (ELO 2550) — Adaptive Habit Exploitation + Stutter Feint + Trivela / Top-Bins!
+  class GrandmasterStrikerAI {
+    constructor() {
+      this.id = 'grandmaster';
+      this.name = 'חלוץ AI רב-אמן';
+      this.elo = 'ELO 2550';
+      this.scoreMult = 3.0;
+    }
+    planShot(keeper, history) {
+      // Analyze player's last 6 dives to exploit directional & height habits!
+      const recent = history.slice(-6);
+      let leftCount = 0, rightCount = 0, highCount = 0, lowCount = 0;
+      for (const h of recent) {
+        if (h.diveX < -0.5) leftCount++;
+        else if (h.diveX > 0.5) rightCount++;
+        if (h.diveY > 1.25) highCount++;
+        else lowCount++;
+      }
+
+      let side = Math.random() < 0.5 ? -1 : 1;
+      if (Math.abs(keeper.x) > 0.35) {
+        side = -Math.sign(keeper.x); // Instant punish for cheating early!
+      } else if (leftCount - rightCount >= 2) {
+        side = 1; // Player favors diving left -> go right!
+      } else if (rightCount - leftCount >= 2) {
+        side = -1;
+      }
+
+      const preferHigh = lowCount >= highCount;
+      const roll = Math.random();
+
+      if (roll < 0.16) {
+        // Ice-cold Panenka chip
+        return {
+          targetX: rand(-0.55, 0.55),
+          targetY: rand(1.72, 2.22),
+          flightTime: 1.00,
+          curveAx: rand(-1.2, 1.2),
+          dipAy: -4.2,
+          feintSign: side,
+          stutterDelay: 0.28,
+          shotLabel: 'פננקה רב-אמן',
+          statusText: 'עצירת נשימה והטעיה!'
+        };
+      }
+      if (roll < 0.55) {
+        // Lethal Trivela / Outside-foot whip bending into top-bins!
+        const targetX = side * rand(2.75, 3.44);
+        const targetY = preferHigh ? rand(1.72, 2.24) : rand(0.24, 0.72);
+        return {
+          targetX,
+          targetY,
+          flightTime: rand(0.49, 0.58), // ~118–132 km/h!
+          curveAx: side * rand(6.8, 9.6),
+          dipAy: -2.2,
+          feintSign: -side,
+          stutterDelay: 0.24,
+          shotLabel: 'טריבלה לחיבור!',
+          statusText: 'הטעיית גוף + טריבלה!'
+        };
+      }
+      // Dipping Knuckleball rocket kissing inside of crossbar/post
+      return {
+        targetX: side * rand(2.65, 3.40),
+        targetY: preferHigh ? rand(1.82, 2.25) : rand(0.26, 0.85),
+        flightTime: rand(0.47, 0.55),
+        curveAx: (Math.random() < 0.5 ? -1 : 1) * rand(4.5, 6.8),
+        dipAy: -3.5,
+        feintSign: -side,
+        stutterDelay: 0.18,
+        shotLabel: 'פגז נאקל-בול!',
+        statusText: 'נעול על החיבורים!'
+      };
+    }
+  }
+
+  const AI_ENGINES = {
+    novice: new NoviceStrikerAI(),
+    tactical: new TacticalStrikerAI(),
+    master: new MasterStrikerAI(),
+    grandmaster: new GrandmasterStrikerAI()
+  };
+
+  // --------------------------------------------------------------------------
+  // 6. GAME STATE & PERSISTENT STATS
+  // --------------------------------------------------------------------------
+  const STATS_KEY = 'omnibeat_keeper_pro_3d_stats_v1';
+  function loadStats() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
+      return { totalSaves: s.totalSaves || 0, bestStreak: s.bestStreak || 0, fastestSave: s.fastestSave || 0 };
+    } catch (_) {
+      return { totalSaves: 0, bestStreak: 0, fastestSave: 0 };
+    }
+  }
+  function saveStats(st) {
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(st)); } catch (_) {}
+  }
+
+  const state = {
+    diff: 'tactical',    // 'novice' | 'tactical' | 'master' | 'grandmaster'
+    mode: 'shootout',    // 'shootout' | 'survival' | 'practice'
+    atmos: 'night',      // 'night' | 'sunset' | 'day'
+    showTrail: true,
+    paused: false,
+    matchOver: false,
+
+    saves: 0,
+    goalsConceded: 0,
+    cleanCatches: 0,
+    streak: 0,
+    bestStreakMatch: 0,
+    fastestSaveMatch: 0,
+    lastShotKmh: 0,
+    kickResults: [],     // 'save' | 'goal'
+    shotLog: [],
+    diveHistory: [],     // { diveX, diveY } for Grandmaster adaptive AI!
+
+    // Kick state machine: 'ready' -> 'runup' -> 'flight' -> 'resolved'
+    phase: 'ready',
+    phaseTimer: 0,
+    shotPlan: null,
+    strikerX: 0,
+    strikerZ: 14.2,
+    strikerPose: 'idle',
+
+    // 3D Ball physics state
+    ball: {
+      x: 0, y: GOAL.ballR, z: GOAL.spotZ,
+      vx: 0, vy: 0, vz: 0,
+      ax: 0, ay: 0,
+      spinAngle: 0, spinPhase: 0,
+      caught: false,
+      trail: []
+    },
+
+    // Goalkeeper 3D Gloves state
+    keeper: {
+      x: 0, y: 1.05,
+      tx: 0, ty: 1.05,
+      vx: 0, vy: 0,
+      diveTilt: 0,
+      catchGrip: 0,      // 0 = open ready, 1 = gripping ball
+      pointerActive: false,
+      impactFlash: 0
+    },
+
+    // Stadium LED scroll & dynamic FX
+    ledScroll: 0,
+    slowMoTimer: 0,
+    shake: 0,
+    netRipple: { active: 0, x: 0, y: 1.2 },
+    impactMarker: null,  // { x, y, type, age }
+    particles: [],
+    crowdFlashes: [],
+    toastTimer: null,
+    stats: loadStats()
+  };
+
+  // Pre-seed ambient stadium camera flashes
+  for (let i = 0; i < 16; i++) {
+    state.crowdFlashes.push({ u: Math.random(), v: Math.random(), phase: Math.random() * 10, speed: 1.5 + Math.random() * 3.5 });
+  }
+
+  function getActiveAI() {
+    return AI_ENGINES[state.diff] || AI_ENGINES.tactical;
+  }
+
+  function showToast(msg, kind = '', ms = 1450) {
+    dom.stageToast.textContent = msg;
+    dom.stageToast.className = 'stage-toast show' + (kind ? ' ' + kind : '');
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => dom.stageToast.classList.remove('show'), ms);
+  }
+
+  function flashDelta(el, txt) {
+    el.textContent = txt;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1400);
+  }
+
+  function spawnParticles(wx, wy, wz, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 1.4 + Math.random() * 4.2;
+      state.particles.push({
+        x: wx, y: wy, z: wz,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd + 1.2,
+        vz: (Math.random() - 0.3) * 2.4,
+        color,
+        age: 0,
+        maxAge: 0.42 + Math.random() * 0.22
+      });
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 7. TRUE 3D PERSPECTIVE CAMERA PROJECTION (FIRST-PERSON GOALKEEPER POV!)
+  //    Goal line (z=0) frames the canvas cleanly; penalty spot is at z=11m;
+  //    OmniBeat LED perimeter boards sit crisply across the pitch horizon at z=16.8m!
+  // --------------------------------------------------------------------------
+  let CW = 360, CH = 480, DPR = 1;
+  const CAM = {
+    eyeY: 1.38,
+    eyeZ: -4.15,
+    fovScale: 1.0,
+    horizonY: 150
+  };
+
+  function resizeCanvas() {
+    const rect = dom.stadiumStage.getBoundingClientRect();
+    CW = Math.max(240, rect.width);
+    CH = Math.max(280, rect.height);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(CW * DPR);
+    canvas.height = Math.round(CH * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    updateCamera();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function updateCamera() {
+    // Fit the full 7.32m FIFA goal width with clean post margins on portrait AND landscape screens!
+    const distGoal = -CAM.eyeZ; // 4.15m from eye to goal line
+    const targetGoalHalfPx = Math.min(CW * 0.445, CH * 0.56);
+    CAM.fovScale = (targetGoalHalfPx * distGoal) / GOAL.halfW;
+    // Place horizon high enough so grass pitch, penalty spot, AND OmniBeat LED boards are beautifully framed!
+    CAM.horizonY = CH * 0.39;
+  }
+  resizeCanvas();
+
+  function project3D(wx, wy, wz) {
+    const dz = Math.max(0.45, wz - CAM.eyeZ);
+    const scale = CAM.fovScale / dz;
+    const sx = CW * 0.5 + wx * scale;
+    const sy = CAM.horizonY - (wy - CAM.eyeY) * scale;
+    return { x: sx, y: sy, scale, dz };
+  }
+
+  // Exact analytical inverse on the goal plane (z = 0) for 1:1 glove touch/dive aiming!
+  function screenToGoalPlane(sx, sy) {
+    const scale = CAM.fovScale / (-CAM.eyeZ);
+    const wx = (sx - CW * 0.5) / scale;
+    const wy = CAM.eyeY - (sy - CAM.horizonY) / scale;
+    return {
+      x: clamp(wx, -GOAL.halfW + 0.22, GOAL.halfW - 0.22),
+      y: clamp(wy, 0.22, GOAL.height - 0.14)
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 8. MATCH LIFECYCLE, PENALTY SEQUENCE & 3D BALL PHYSICS
+  // --------------------------------------------------------------------------
+  function prepareNextKick() {
+    state.phase = 'ready';
+    state.phaseTimer = 0.72;
+    state.shotPlan = null;
+    state.strikerX = -0.35;
+    state.strikerZ = 14.3;
+    state.strikerPose = 'idle';
+
+    state.ball.x = 0;
+    state.ball.y = GOAL.ballR;
+    state.ball.z = GOAL.spotZ;
+    state.ball.vx = 0; state.ball.vy = 0; state.ball.vz = 0;
+    state.ball.ax = 0; state.ball.ay = 0;
+    state.ball.caught = false;
+    state.ball.trail = [];
+    state.keeper.catchGrip = 0;
+    syncUI();
+  }
+
+  function startNewMatch() {
+    state.saves = 0;
+    state.goalsConceded = 0;
+    state.cleanCatches = 0;
+    state.streak = 0;
+    state.bestStreakMatch = 0;
+    state.fastestSaveMatch = 0;
+    state.lastShotKmh = 0;
+    state.kickResults = [];
+    state.shotLog = [];
+    state.diveHistory = [];
+    state.paused = false;
+    state.matchOver = false;
+    state.slowMoTimer = 0;
+    state.shake = 0;
+    state.netRipple.active = 0;
+    state.impactMarker = null;
+    state.particles = [];
+
+    state.keeper.x = 0; state.keeper.y = 1.05;
+    state.keeper.tx = 0; state.keeper.ty = 1.05;
+    state.keeper.vx = 0; state.keeper.vy = 0;
+    state.keeper.diveTilt = 0;
+
+    dom.endModal.classList.add('hidden');
+    prepareNextKick();
+    sound.playRefereeWhistle();
+    showToast('השופט שורק — עצור את הבעיטה!', '', 1300);
+  }
+
+  function launchPlannedShot() {
+    const plan = state.shotPlan;
+    const b = state.ball;
+    const T = plan.flightTime;
+    const g = -9.81;
+
+    // Solve exact initial velocity (vx, vy, vz) so ball hits (targetX, targetY, 0) at time T
+    // under Magnus curve acceleration `curveAx` and gravity + topspin dip (`g + dipAy`)!
+    const totalAy = g + (plan.dipAy || 0);
+    b.x = 0;
+    b.y = GOAL.ballR;
+    b.z = GOAL.spotZ;
+    b.ax = plan.curveAx || 0;
+    b.ay = totalAy;
+    b.vx = (plan.targetX - b.x - 0.5 * b.ax * T * T) / T;
+    b.vy = (plan.targetY - b.y - 0.5 * b.ay * T * T) / T;
+    b.vz = -GOAL.spotZ / T;
+    b.caught = false;
+    b.trail = [];
+
+    // Realistic shot velocity in km/h (11m / flightTime * 3.6 * visual pitch factor)
+    const speedMps = Math.hypot(b.vx, b.vy, b.vz);
+    state.lastShotKmh = Math.round(clamp(speedMps * 5.2, 62, 138));
+
+    state.strikerPose = 'kick';
+    state.phase = 'flight';
+    state.phaseTimer = 0;
+    sound.playKick(clamp((state.lastShotKmh - 65) / 65, 0.3, 1.0));
+    spawnParticles(0, 0.12, GOAL.spotZ, '#e2e8f0', 10);
+    syncUI();
+  }
+
+  function recordOutcome(isSave, isCleanCatch, hitPost) {
+    state.phase = 'resolved';
+    state.phaseTimer = 1.38;
+    const kmh = state.lastShotKmh;
+    const label = state.shotPlan ? state.shotPlan.shotLabel : 'בעיטה';
+    const panX = clamp(state.ball.x / GOAL.halfW, -0.85, 0.85);
+
+    state.diveHistory.push({ diveX: state.keeper.x, diveY: state.keeper.y });
+    if (state.diveHistory.length > 10) state.diveHistory.shift();
+
+    if (isSave) {
+      state.saves++;
+      state.streak++;
+      if (state.streak > state.bestStreakMatch) state.bestStreakMatch = state.streak;
+      if (kmh > state.fastestSaveMatch) state.fastestSaveMatch = kmh;
+      if (isCleanCatch) state.cleanCatches++;
+
+      state.stats.totalSaves++;
+      if (state.streak > state.stats.bestStreak) state.stats.bestStreak = state.streak;
+      if (kmh > state.stats.fastestSave) state.stats.fastestSave = kmh;
+      saveStats(state.stats);
+
+      state.kickResults.push('save');
+      state.keeper.impactFlash = 1.0;
+      state.slowMoTimer = 0.13;
+      state.shake = isCleanCatch ? 0.38 : 0.52;
+      state.impactMarker = { x: state.ball.x, y: state.ball.y, type: 'save', age: 0 };
+
+      const toastMsg = hitPost
+        ? `קורה והצלה! ${kmh} קמ"ש`
+        : (isCleanCatch ? `תפיסה מושלמת! ${kmh} קמ"ש` : `הדיפת ענק לקרן! ${kmh} קמ"ש`);
+      showToast(toastMsg, 'save', 1450);
+      flashDelta(dom.botDelta, isCleanCatch ? 'CATCH!' : 'SAVE!');
+      state.shotLog.push({ num: state.shotLog.length + 1, kind: 'save', text: `${isCleanCatch ? 'תפיסה' : 'הדיפה'} • ${label} (${kmh})` });
+
+      if (hitPost) sound.playPostClang(panX);
+      else sound.playSave(isCleanCatch, panX);
+      spawnParticles(state.ball.x, state.ball.y, 0.05, '#34d399', 22);
+      spawnParticles(state.ball.x, state.ball.y, 0.05, '#38e8ff', 12);
+    } else {
+      state.goalsConceded++;
+      state.streak = 0;
+      state.kickResults.push('goal');
+      state.netRipple = { active: 1.0, x: state.ball.x, y: state.ball.y };
+      state.shake = 0.65;
+      state.impactMarker = { x: state.ball.x, y: state.ball.y, type: 'goal', age: 0 };
+
+      showToast(`שער! ${label} • ${kmh} קמ"ש`, 'goal', 1350);
+      flashDelta(dom.topDelta, 'GOAL');
+      state.shotLog.push({ num: state.shotLog.length + 1, kind: 'goal', text: `גול • ${label} (${kmh})` });
+
+      sound.playGoalConceded(panX);
+      spawnParticles(state.ball.x, state.ball.y, -0.4, '#f87171', 18);
+    }
+
+    // Check match completion based on mode
+    const isMatchEnd =
+      (state.mode === 'shootout' && state.kickResults.length >= 5) ||
+      (state.mode === 'survival' && state.goalsConceded >= 3);
+
+    syncUI();
+    if (isMatchEnd) {
+      state.matchOver = true;
+      setTimeout(() => finishMatch(), 950);
+    }
+  }
+
+  function finishMatch() {
+    const ai = getActiveAI();
+    const won = state.mode === 'shootout'
+      ? (state.saves >= 3)
+      : (state.saves >= 5);
+
+    if (state.mode === 'shootout') {
+      dom.endTitle.textContent = won ? 'ניצחון בין הקורות!' : 'החלוץ ניצח בדו-קרב';
+      dom.endSub.textContent = won
+        ? `עצרת ${state.saves} מתוך 5 פנדלים מול ${ai.name} (${ai.elo})!`
+        : `${ai.name} הכניע אותך ${state.goalsConceded} פעמים — נסה דו-קרב חוזר!`;
+    } else {
+      dom.endTitle.textContent = `הישרדות הסתיימה — ${state.saves} עצירות!`;
+      dom.endSub.textContent = `רצף שיא של ${state.bestStreakMatch} עצירות מול ${ai.name}`;
+    }
+
+    const bridgeScore = Math.round((state.saves * 150 + state.cleanCatches * 70 + state.bestStreakMatch * 90) * ai.scoreMult);
+    try {
+      if (window.OmniBeatGameBridge && typeof window.OmniBeatGameBridge.saveBestScore === 'function') {
+        window.OmniBeatGameBridge.saveBestScore(bridgeScore);
+      }
+    } catch (_) {}
+
+    if (won) sound.playSave(true, 0);
+    dom.endSavesNum.textContent = state.saves;
+    dom.endGoalsNum.textContent = state.goalsConceded;
+    dom.endAiLbl.textContent = ai.name;
+    dom.endMaxKmh.textContent = state.fastestSaveMatch;
+    dom.endCatches.textContent = state.cleanCatches;
+    dom.endBestStreak.textContent = state.bestStreakMatch;
+    dom.endModal.classList.remove('hidden');
+    syncStatsModal();
+  }
+
+  function stepSimulation(rawDt) {
+    // Micro slow-motion highlight on heroic saves!
+    if (state.slowMoTimer > 0) {
+      state.slowMoTimer = Math.max(0, state.slowMoTimer - rawDt);
+    }
+    const dt = state.slowMoTimer > 0 ? rawDt * 0.34 : rawDt;
+
+    // Scroll OmniBeat LED boards continuously (even on title/pause for live stadium feel!)
+    state.ledScroll = (state.ledScroll + rawDt * 0.055) % 2.0;
+
+    // Decay visual effects
+    state.shake = Math.max(0, state.shake - rawDt * 3.0);
+    state.keeper.impactFlash = Math.max(0, state.keeper.impactFlash - rawDt * 3.4);
+    state.netRipple.active = Math.max(0, state.netRipple.active - rawDt * 1.45);
+    if (state.impactMarker) {
+      state.impactMarker.age += rawDt;
+      if (state.impactMarker.age > 1.35) state.impactMarker = null;
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.age += dt;
+      if (p.age >= p.maxAge) { state.particles.splice(i, 1); continue; }
+      p.vy -= 9.5 * dt;
+      p.x += p.vx * dt;
+      p.y = Math.max(0.02, p.y + p.vy * dt);
+      p.z += p.vz * dt;
+    }
+
+    if (state.paused || state.matchOver) return;
+
+    // Smooth ultra-responsive 3D goalkeeper glove movement & dive lean
+    const kp = state.keeper;
+    const followRate = kp.pointerActive ? 22.0 : 14.0;
+    const alpha = 1 - Math.exp(-rawDt * followRate);
+    const nx = kp.x + (kp.tx - kp.x) * alpha;
+    const ny = kp.y + (kp.ty - kp.y) * alpha;
+    kp.vx = (nx - kp.x) / Math.max(0.001, rawDt);
+    kp.vy = (ny - kp.y) / Math.max(0.001, rawDt);
+    kp.x = nx;
+    kp.y = ny;
+
+    // Realistic ergonomic dive tilt based on horizontal reach + velocity
+    const targetTilt = clamp(kp.x * 0.14 + kp.vx * 0.045, -0.58, 0.58);
+    kp.diveTilt += (targetTilt - kp.diveTilt) * (1 - Math.exp(-rawDt * 14));
+
+    // Penalty kick state machine
+    if (state.phase === 'ready') {
+      state.phaseTimer -= dt;
+      if (state.phaseTimer <= 0) {
+        state.shotPlan = getActiveAI().planShot(kp, state.diveHistory);
+        state.phase = 'runup';
+        state.phaseTimer = 0.72 + (state.shotPlan.stutterDelay || 0);
+        state.runupDuration = state.phaseTimer;
+        state.strikerPose = 'run';
+        syncUI();
+      }
+    } else if (state.phase === 'runup') {
+      state.phaseTimer -= dt;
+      const prog = clamp(1 - state.phaseTimer / Math.max(0.1, state.runupDuration), 0, 1);
+      // Stutter-step hesitation for Master / Grandmaster!
+      const stutter = state.shotPlan && state.shotPlan.stutterDelay > 0.15 && prog > 0.48 && prog < 0.68;
+      const effProg = stutter ? 0.52 : prog;
+      const feintX = (state.shotPlan ? state.shotPlan.feintSign : 0) * 0.36;
+      state.strikerX = -0.35 + (feintX * 0.65 + 0.25) * effProg;
+      state.strikerZ = 14.3 - (14.3 - (GOAL.spotZ + 0.45)) * effProg;
+      state.strikerPose = (Math.floor(prog * 7) % 2 === 0 && !stutter) ? 'run' : 'idle';
+
+      if (state.phaseTimer <= 0) {
+        launchPlannedShot();
+      }
+    } else if (state.phase === 'flight') {
+      const b = state.ball;
+      const prevZ = b.z;
+      const prevX = b.x;
+      const prevY = b.y;
+
+      b.vx += b.ax * dt;
+      b.vy += b.ay * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+
+      // Ground bounce if shot dips low before goal line
+      if (b.y < GOAL.ballR) {
+        b.y = GOAL.ballR;
+        b.vy = Math.abs(b.vy) * 0.55;
+      }
+
+      // Dynamic 3D rotation spin animation
+      const spinSpd = 10 + Math.abs(b.ax) * 2.2 + Math.abs(b.vz) * 0.4;
+      b.spinAngle += spinSpd * dt;
+      b.spinPhase = Math.floor(b.spinAngle * 2.2) % 4;
+
+      if (state.showTrail) {
+        b.trail.push({ x: b.x, y: b.y, z: b.z });
+        if (b.trail.length > 16) b.trail.shift();
+      }
+
+      // Exact goal-plane crossing check (z crosses 0.0m!)
+      if (prevZ >= 0 && b.z <= 0) {
+        const frac = prevZ / Math.max(1e-5, prevZ - b.z);
+        const crossX = prevX + (b.x - prevX) * frac;
+        const crossY = prevY + (b.y - prevY) * frac;
+        b.x = crossX;
+        b.y = crossY;
+        b.z = 0;
+
+        // 1. Check collision with Goalkeeper's 3D Gloves!
+        const dx = (crossX - kp.x) / (GOAL.gloveReachX + GOAL.ballR);
+        const dy = (crossY - kp.y) / (GOAL.gloveReachY + GOAL.ballR);
+        const normDist = Math.hypot(dx, dy);
+
+        if (normDist <= 1.0) {
+          const isCleanCatch = normDist <= 0.62 && state.lastShotKmh < 118;
+          if (isCleanCatch) {
+            b.caught = true;
+            b.vx = 0; b.vy = 0; b.vz = 0;
+            kp.catchGrip = 1.0;
+          } else {
+            // Dramatic fingertip parry away from goal!
+            const outX = Math.sign(crossX - kp.x || (crossX >= 0 ? 1 : -1));
+            b.vx = outX * (4.2 + Math.random() * 2.4);
+            b.vy = 3.2 + Math.random() * 2.2;
+            b.vz = 5.5 + Math.random() * 2.5;
+            b.ax = 0;
+            b.ay = -9.81;
+          }
+          recordOutcome(true, isCleanCatch, false);
+          return;
+        }
+
+        // 2. Check Post / Crossbar metallic ricochet!
+        const hitLeftPost = Math.abs(crossX + GOAL.halfW) < 0.16 && crossY <= GOAL.height + 0.16;
+        const hitRightPost = Math.abs(crossX - GOAL.halfW) < 0.16 && crossY <= GOAL.height + 0.16;
+        const hitBar = Math.abs(crossY - GOAL.height) < 0.16 && Math.abs(crossX) <= GOAL.halfW + 0.16;
+        if (hitLeftPost || hitRightPost || hitBar) {
+          b.vx = -b.vx * 0.65 + (Math.random() - 0.5) * 3.0;
+          b.vy = Math.abs(b.vy) * 0.55 + 2.4;
+          b.vz = 6.2;
+          b.ax = 0;
+          b.ay = -9.81;
+          recordOutcome(true, false, true);
+          return;
+        }
+
+        // 3. Inside Goal Frame -> GOAL CONCEDED!
+        if (Math.abs(crossX) < GOAL.halfW && crossY < GOAL.height && crossY >= 0) {
+          b.vx *= 0.32;
+          b.vy *= 0.32;
+          b.vz = -2.4;
+          b.ax = 0;
+          b.ay = -6.0;
+          recordOutcome(false, false, false);
+          return;
+        } else {
+          // Shot missed wide or over bar!
+          recordOutcome(true, false, false);
+          return;
+        }
+      }
+    } else if (state.phase === 'resolved') {
+      const b = state.ball;
+      if (b.caught) {
+        // Ball stays cradled cleanly between both 3D gloves!
+        b.x = kp.x;
+        b.y = kp.y + 0.04;
+        b.z = 0.06;
+      } else {
+        b.vy += b.ay * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.z += b.vz * dt;
+        if (b.y < GOAL.ballR) {
+          b.y = GOAL.ballR;
+          b.vy = Math.abs(b.vy) * 0.45;
+          b.vx *= 0.85;
+          b.vz *= 0.85;
+        }
+        // Stop ball cleanly inside rear net
+        if (b.z < -1.6) {
+          b.z = -1.6;
+          b.vz = Math.abs(b.vz) * 0.25;
+          b.vx *= 0.65;
+        }
+        b.spinAngle += 6 * dt;
+        b.spinPhase = Math.floor(b.spinAngle * 2) % 4;
+      }
+
+      state.phaseTimer -= rawDt;
+      if (state.phaseTimer <= 0 && !state.matchOver) {
+        prepareNextKick();
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 9. UI SYNC (Vector Broadcast Scoreboard, Penalty Dots & Shot Ribbon)
+  // --------------------------------------------------------------------------
+  function syncStatsModal() {
+    dom.statSaves.textContent = state.stats.totalSaves;
+    dom.statStreak.textContent = state.stats.bestStreak;
+    dom.statFastest.textContent = state.stats.fastestSave;
+  }
+
+  function syncUI() {
+    const ai = getActiveAI();
+    const atm = ATMOSPHERES[state.atmos] || ATMOSPHERES.night;
+
+    dom.topSub.textContent = `מול ${ai.name} (${ai.elo}) • ${MODE_LABELS[state.mode]}`;
+    dom.atmosTopLbl.textContent = atm.shortName;
+    dom.topPlayerName.textContent = ai.name;
+    dom.topEloBadge.textContent = ai.elo;
+    dom.topScore.textContent = state.goalsConceded;
+    dom.botScore.textContent = state.saves;
+    dom.speedBadge.textContent = state.lastShotKmh + ' קמ"ש';
+
+    dom.topPlayerStatus.textContent = state.paused
+      ? 'המשחק מושהה'
+      : (state.shotPlan ? state.shotPlan.statusText : 'מתמקם בנקודת הפנדל...');
+
+    if (state.mode === 'survival') {
+      const livesLeft = Math.max(0, 3 - state.goalsConceded);
+      dom.botPlayerStatus.textContent = `נותרו ${livesLeft} פסילות • רצף עצירות: ${state.streak}`;
+    } else {
+      dom.botPlayerStatus.textContent = state.streak >= 2
+        ? `לוהט בין הקורות! רצף ${state.streak} עצירות`
+        : 'גרור או הקש על השער לזינוק ועצירה';
+    }
+
+    dom.botPlayerCard.classList.toggle('active-lead', state.saves >= state.goalsConceded);
+    dom.topPlayerCard.classList.toggle('striker-lead', state.goalsConceded > state.saves);
+
+    // Penalty / Lives Broadcast Dots
+    const totalDots = state.mode === 'survival' ? 3 : 5;
+    let dotsHtml = '';
+    if (state.mode === 'survival') {
+      for (let i = 0; i < 3; i++) {
+        const lost = i < state.goalsConceded;
+        dotsHtml += `<span class="k-dot ${lost ? 'goal' : 'save'}"></span>`;
+      }
+    } else {
+      const shown = state.mode === 'practice' ? state.kickResults.slice(-5) : state.kickResults;
+      for (let i = 0; i < totalDots; i++) {
+        const res = shown[i];
+        const cls = res === 'save' ? 'save' : (res === 'goal' ? 'goal' : (i === shown.length && !state.matchOver ? 'current' : ''));
+        dotsHtml += `<span class="k-dot ${cls}"></span>`;
+      }
+    }
+    dom.kickDots.innerHTML = dotsHtml;
+
+    // Live Save-Rate Momentum Bar
+    const total = state.saves + state.goalsConceded;
+    const pct = total === 0 ? 50 : Math.round((state.saves / total) * 100);
+    dom.evalSaveFill.style.width = clamp(pct, 8, 92) + '%';
+    dom.evalLabel.textContent = total === 0 ? 'עצירות 50%' : `עצירות ${pct}%`;
+
+    // Shot Log Ribbon
+    if (state.shotLog.length === 0) {
+      dom.historyRibbon.innerHTML = '<span class="hist-chip">מוכן לבעיטת הפתיחה • עקוב אחרי הכדור</span>';
+    } else {
+      const recent = state.shotLog.slice(-10);
+      dom.historyRibbon.innerHTML = recent.map((s, i) => {
+        const cls = i === recent.length - 1 ? 'hist-chip latest' : 'hist-chip';
+        return `<span class="${cls}"><i class="hist-dot ${s.kind}"></i>${s.num}. ${s.text}</span>`;
+      }).join('');
+      dom.historyRibbon.scrollLeft = -9999;
+    }
+
+    // Vector Pause/Play Icon
+    dom.pauseIcoWrap.innerHTML = state.paused
+      ? '<svg class="svg-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+      : '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+    dom.pauseLbl.textContent = state.paused ? 'המשך' : 'השהה';
+    dom.btnPause.classList.toggle('active', state.paused);
+    dom.modeQuickLbl.textContent = MODE_LABELS[state.mode];
+    dom.btnAimAssist.classList.toggle('active', state.showTrail);
+  }
+
+  // --------------------------------------------------------------------------
+  // 10. 3D STADIUM RENDERER (OMNIBEAT LED BOARDS + GRASS + NET + 3D SPRITES)
+  // --------------------------------------------------------------------------
+  function renderStadium(nowSec) {
+    ctx.clearRect(0, 0, CW, CH);
+    ctx.save();
+
+    if (state.shake > 0.01) {
+      const mag = state.shake * 8.0;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    const atm = ATMOSPHERES[state.atmos] || ATMOSPHERES.night;
+    const ledBaseP = project3D(0, 0, GOAL.ledZ);
+    const horY = ledBaseP.y;
+
+    // 1. Stadium Sky Gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horY);
+    skyGrad.addColorStop(0, atm.skyTop);
+    skyGrad.addColorStop(0.62, atm.skyMid);
+    skyGrad.addColorStop(1, atm.skyHor);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, CW, horY + 2);
+
+    // 2. Towering Stadium Floodlights & Volumetric Cones
+    const flY = horY * 0.24;
+    for (const fxFrac of [0.16, 0.84]) {
+      const fx = CW * fxFrac;
+      if (atm.floodlightAlpha > 0.04) {
+        const cone = ctx.createLinearGradient(fx, flY, fx, horY + 45);
+        cone.addColorStop(0, `rgba(220, 242, 255, ${atm.floodlightAlpha})`);
+        cone.addColorStop(1, 'rgba(220, 242, 255, 0)');
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(fx - 14, flY);
+        ctx.lineTo(fx + 14, flY);
+        ctx.lineTo(fx + CW * 0.28, horY + 45);
+        ctx.lineTo(fx - CW * 0.28, horY + 45);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Lamp housing + bright bulb bank
+      ctx.fillStyle = 'rgba(240, 249, 255, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(fx - 18, flY - 7, 36, 14, 5);
+      ctx.fill();
+    }
+
+    // 3. Tiered Stadium Crowd Stands + Ambient Camera Flashes
+    const standTop = horY * 0.56;
+    const standGrad = ctx.createLinearGradient(0, standTop, 0, horY);
+    standGrad.addColorStop(0, atm.standBg);
+    standGrad.addColorStop(1, '#09101d');
+    ctx.fillStyle = standGrad;
+    ctx.fillRect(0, standTop, CW, horY - standTop);
+
+    // Tiered seat rows & subtle colorful spectators
+    const standH = horY - standTop;
+    for (let r = 0; r < 6; r++) {
+      const ry = standTop + (r + 0.5) * (standH / 6);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.fillRect(0, ry - 1, CW, 1.5);
+      for (let x = 6; x < CW; x += 11) {
+        const hue = (x * 19 + r * 47) % 360;
+        ctx.fillStyle = `hsla(${hue}, 38%, 54%, 0.26)`;
+        ctx.beginPath();
+        ctx.arc(x, ry, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (atm.crowdFlashes) {
+      for (const fl of state.crowdFlashes) {
+        const pulse = Math.pow(Math.max(0, Math.sin(nowSec * fl.speed + fl.phase)), 18);
+        if (pulse > 0.15) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${(pulse * 0.85).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(fl.u * CW, standTop + fl.v * (standH * 0.82), 2.5 + pulse * 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // 4. SCROLLING STADIUM PERIMETER LED ADVERTISING BOARDS — OMNIBEAT ("Every Sound. One Place.")!
+    const ledH = Math.max(30, Math.min(50, CH * 0.095));
+    const ledTopY = horY - ledH;
+    // Ambient cyan/emerald glow cast onto grass right below LED boards!
+    const ledReflect = ctx.createLinearGradient(0, horY, 0, horY + 28);
+    ledReflect.addColorStop(0, `rgba(56, 232, 255, ${(0.22 * atm.ledGlow).toFixed(3)})`);
+    ledReflect.addColorStop(1, 'rgba(56, 232, 255, 0)');
+
+    if (spriteReady('ad_main') && spriteReady('ad_suite')) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, ledTopY, CW, ledH);
+      ctx.clip();
+      const tileW = Math.max(CW * 0.96, ledH * 6.8);
+      const offsetPx = (state.ledScroll * tileW) % (tileW * 2);
+      // Draw seamless scrolling loop: [ad_main] -> [ad_suite] -> [ad_main]
+      for (let i = -1; i <= 2; i++) {
+        const xPos = i * tileW - offsetPx;
+        const spr = ((i + 4) % 2 === 0) ? SPRITES.ad_main : SPRITES.ad_suite;
+        ctx.drawImage(spr, xPos, ledTopY, tileW, ledH);
+      }
+      // Slight stadium LED brightness adaptation for daytime/night
+      if (atm.ledGlow < 0.95) {
+        ctx.fillStyle = `rgba(0, 0, 0, ${(1 - atm.ledGlow) * 0.35})`;
+        ctx.fillRect(0, ledTopY, CW, ledH);
+      }
+      ctx.restore();
+      // Crisp aluminum perimeter rail top/bottom bezel
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+      ctx.fillRect(0, ledTopY - 1.5, CW, 1.5);
+      ctx.fillStyle = 'rgba(5, 10, 18, 0.72)';
+      ctx.fillRect(0, horY, CW, 2);
+    }
+
+    // 5. Perspective Mowed Grass Pitch (z = ledZ down to bottom of screen!)
+    const pitchBands = 10;
+    for (let i = 0; i < pitchBands; i++) {
+      const z0 = GOAL.ledZ * (1 - i / pitchBands);
+      const z1 = GOAL.ledZ * (1 - (i + 1) / pitchBands);
+      const y0 = project3D(0, 0, z0).y;
+      const y1 = i === pitchBands - 1 ? CH : project3D(0, 0, z1).y;
+      ctx.fillStyle = i % 2 === 0 ? atm.grassA : atm.grassB;
+      ctx.fillRect(0, y0, CW, Math.max(1, y1 - y0 + 1));
+    }
+    // Subtle grass grain texture overlay
+    if (spriteReady('grass')) {
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.drawImage(SPRITES.grass, 0, horY, CW, CH - horY);
+      ctx.restore();
+    }
+    // LED reflection glow cast onto edge of turf
+    ctx.fillStyle = ledReflect;
+    ctx.fillRect(0, horY, CW, 28);
+
+    // 6. Crisp Chalk Pitch Lines (Goal Line, 6-Yard Box, 18-Yard Penalty Area, Penalty Arc & Spot!)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.76)';
+    ctx.lineWidth = 2.4;
+    const drawLine3D = (x0, z0, x1, z1) => {
+      const a = project3D(x0, 0, z0), b = project3D(x1, 0, z1);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    };
+    // Goal line
+    drawLine3D(-14, 0, 14, 0);
+    // 6-yard goal area box (width 18.3m, depth 5.5m)
+    drawLine3D(-5.5, 0, -5.5, 5.5);
+    drawLine3D( 5.5, 0,  5.5, 5.5);
+    drawLine3D(-5.5, 5.5, 5.5, 5.5);
+    // 18-yard penalty area top edge
+    drawLine3D(-10.5, 0, -10.5, 15.8);
+    drawLine3D( 10.5, 0,  10.5, 15.8);
+    drawLine3D(-10.5, 15.8, 10.5, 15.8);
+
+    // Penalty Spot (z = 11.0m)
+    const spotP = project3D(0, 0, GOAL.spotZ);
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+    ctx.beginPath();
+    ctx.ellipse(spotP.x, spotP.y, Math.max(4, spotP.scale * 0.16), Math.max(2, spotP.scale * 0.06), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 7. 3D Striker Sprite at Penalty Spot (with ground shadow!)
+    const stP = project3D(state.strikerX, 0, state.strikerZ);
+    const stH = stP.scale * 1.88;
+    const stW = stH * 0.75;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(stP.x, stP.y + 2, stW * 0.34, stW * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const stKey = state.strikerPose === 'kick' ? 'striker_kick' : (state.strikerPose === 'run' ? 'striker_run' : 'striker_idle');
+    if (spriteReady(stKey)) {
+      ctx.drawImage(SPRITES[stKey], stP.x - stW * 0.5, stP.y - stH * 0.95, stW, stH);
+    }
+
+    // 8. Ball Motion Trail (when flying toward goal!)
+    const b = state.ball;
+    if (state.showTrail && b.trail.length > 1 && state.phase === 'flight') {
+      for (let i = 0; i < b.trail.length; i++) {
+        const tp = b.trail[i];
+        const frac = (i + 1) / b.trail.length;
+        const sp = project3D(tp.x, tp.y, tp.z);
+        const r = Math.max(2, sp.scale * GOAL.ballR * (0.35 + frac * 0.65));
+        ctx.save();
+        ctx.fillStyle = `rgba(56, 232, 255, ${(frac * 0.32).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Helper: Draw 3D Soccer Ball Sprite with Dynamic Ground Shadow!
+    const drawBall = () => {
+      const bGround = project3D(b.x, 0, b.z);
+      const bAir = project3D(b.x, b.y, b.z);
+      const bSize = Math.max(10, bAir.scale * GOAL.ballR * 2.15);
+
+      // Dynamic Ground Shadow (shrinks & fades as ball rises into air!)
+      const hFactor = clamp(1 - b.y / 3.2, 0.25, 1.0);
+      ctx.save();
+      ctx.fillStyle = `rgba(0, 0, 0, ${(0.45 * hFactor).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(bGround.x, bGround.y + 1, bSize * 0.42 * hFactor, bSize * 0.14 * hFactor, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const bKey = 'ball_' + (b.spinPhase % 4);
+      if (spriteReady(bKey)) {
+        ctx.save();
+        ctx.translate(bAir.x, bAir.y);
+        ctx.rotate(b.spinAngle * 0.45);
+        ctx.drawImage(SPRITES[bKey], -bSize * 0.5, -bSize * 0.5, bSize, bSize);
+        ctx.restore();
+      }
+    };
+
+    // Draw ball BEHIND gloves if it is still further away (z > 0.12)
+    if (b.z > 0.12) drawBall();
+
+    // 9. 3D Goal Frame (Left Post, Right Post, Crossbar) + Dynamic Rippling Goal Net Sides!
+    const pBL = project3D(-GOAL.halfW, 0, 0);
+    const pTL = project3D(-GOAL.halfW, GOAL.height, 0);
+    const pTR = project3D( GOAL.halfW, GOAL.height, 0);
+    const pBR = project3D( GOAL.halfW, 0, 0);
+
+    // Subtle Side & Top Net Mesh Framing the Goal Mouth (ripples on Goal!)
+    ctx.save();
+    const rip = state.netRipple.active;
+    const waveOff = rip > 0 ? Math.sin(nowSec * 36) * rip * 10 : 0;
+    ctx.strokeStyle = rip > 0 ? `rgba(248, 113, 113, ${(0.22 + rip * 0.45).toFixed(3)})` : 'rgba(248, 250, 252, 0.16)';
+    ctx.lineWidth = 1.2;
+    // Left side net cords
+    for (let i = 0; i <= 7; i++) {
+      const f = i / 7;
+      const yG = pTL.y + (pBL.y - pTL.y) * f;
+      ctx.beginPath();
+      ctx.moveTo(pTL.x, yG);
+      ctx.quadraticCurveTo(pTL.x * 0.45, yG + waveOff * 0.5, 0, yG + (f - 0.5) * 18);
+      ctx.stroke();
+    }
+    // Right side net cords
+    for (let i = 0; i <= 7; i++) {
+      const f = i / 7;
+      const yG = pTR.y + (pBR.y - pTR.y) * f;
+      ctx.beginPath();
+      ctx.moveTo(pTR.x, yG);
+      ctx.quadraticCurveTo(CW - (CW - pTR.x) * 0.45, yG + waveOff * 0.5, CW, yG + (f - 0.5) * 18);
+      ctx.stroke();
+    }
+    // Top roof net cords
+    for (let i = 0; i <= 10; i++) {
+      const f = i / 10;
+      const xG = pTL.x + (pTR.x - pTL.x) * f;
+      ctx.beginPath();
+      ctx.moveTo(xG, pTL.y);
+      ctx.lineTo(xG + (f - 0.5) * 28, Math.max(0, pTL.y - 36 + waveOff * 0.35));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3D Cylindrical Metallic Goalposts & Crossbar
+    const postW = Math.max(7, pTL.scale * GOAL.postR * 1.65);
+    const drawPost = (x0, y0, x1, y1, horiz) => {
+      ctx.save();
+      const grad = horiz
+        ? ctx.createLinearGradient(0, y0 - postW * 0.5, 0, y0 + postW * 0.5)
+        : ctx.createLinearGradient(x0 - postW * 0.5, 0, x0 + postW * 0.5, 0);
+      grad.addColorStop(0, '#94a3b8');
+      grad.addColorStop(0.38, '#ffffff');
+      grad.addColorStop(0.72, '#e2e8f0');
+      grad.addColorStop(1, '#64748b');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = postW;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawPost(pBL.x, pBL.y, pTL.x, pTL.y, false);
+    drawPost(pBR.x, pBR.y, pTR.x, pTR.y, false);
+    drawPost(pTL.x, pTL.y, pTR.x, pTR.y, true);
+
+    // 10. Impact Crossing Marker (brief glowing ring showing exact save/goal point)
+    if (state.impactMarker) {
+      const im = state.impactMarker;
+      const ip = project3D(im.x, im.y, 0);
+      const t = clamp(im.age / 1.35, 0, 1);
+      ctx.save();
+      ctx.strokeStyle = im.type === 'save' ? '#34d399' : '#f87171';
+      ctx.globalAlpha = (1 - t) * 0.85;
+      ctx.lineWidth = 3 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(ip.x, ip.y, 14 + t * 28, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 11. 3D PRO GOALKEEPER GLOVES (LEFT & RIGHT — ARTICULATED DIVE & CATCH!)
+    const kp = state.keeper;
+    const kpP = project3D(kp.x, kp.y, 0);
+    const glSize = Math.max(54, kpP.scale * 0.78);
+    const sep = glSize * (0.44 - kp.catchGrip * 0.14); // Gloves pull together when gripping ball!
+
+    // Subtle target zone glow behind gloves when user touches or right on save
+    if (kp.pointerActive || kp.impactFlash > 0.05) {
+      ctx.save();
+      const gAlpha = kp.impactFlash > 0.05 ? kp.impactFlash * 0.42 : 0.14;
+      ctx.fillStyle = kp.impactFlash > 0.05
+        ? `rgba(52, 211, 153, ${gAlpha.toFixed(3)})`
+        : `rgba(56, 232, 255, ${gAlpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(kpP.x, kpP.y, glSize * 0.92, glSize * 0.62, kp.diveTilt * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const drawGlove = (sprKey, offsetX, offsetY, tiltOffset) => {
+      if (!spriteReady(sprKey)) return;
+      ctx.save();
+      ctx.translate(kpP.x + offsetX, kpP.y + offsetY);
+      ctx.rotate(kp.diveTilt + tiltOffset);
+      // Soft drop shadow
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 6;
+      ctx.drawImage(SPRITES[sprKey], -glSize * 0.5, -glSize * 0.5, glSize, glSize);
+      ctx.restore();
+    };
+    const tiltY = Math.sin(kp.diveTilt) * sep * 0.45;
+    drawGlove('glove_l', -sep, -tiltY, -0.14 + kp.catchGrip * 0.12);
+    drawGlove('glove_r',  sep,  tiltY,  0.14 - kp.catchGrip * 0.12);
+
+    // Draw ball IN FRONT of gloves when caught or right at/behind goal plane (z <= 0.12)
+    if (b.z <= 0.12) drawBall();
+
+    // 12. 3D Save / Post / Net Sparks
+    for (const p of state.particles) {
+      const pp = project3D(p.x, p.y, p.z);
+      const alpha = 1 - p.age / p.maxAge;
+      ctx.save();
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, Math.max(1.6, pp.scale * 0.032 * alpha), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // --------------------------------------------------------------------------
+  // 11. TOUCH / MOUSE CONTROLS & UI EVENT HANDLERS
+  // --------------------------------------------------------------------------
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function aimKeeperAtEvent(e) {
+    const pt = getCanvasPos(e);
+    const gp = screenToGoalPlane(pt.x, pt.y);
+    state.keeper.tx = gp.x;
+    state.keeper.ty = gp.y;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    sound.unlock();
+    if (state.paused || state.matchOver) return;
+    state.keeper.pointerActive = true;
+    canvas.setPointerCapture(e.pointerId);
+    aimKeeperAtEvent(e);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (state.paused || state.matchOver) return;
+    if (state.keeper.pointerActive || e.pointerType === 'mouse') {
+      aimKeeperAtEvent(e);
+    }
+  });
+
+  function endKeeperTouch() {
+    state.keeper.pointerActive = false;
+  }
+  canvas.addEventListener('pointerup', endKeeperTouch);
+  canvas.addEventListener('pointercancel', endKeeperTouch);
+
+  // Top Bar Controls
+  dom.btnAtmos.addEventListener('click', () => {
+    sound.playUiPop();
+    const idx = (ATMOS_KEYS.indexOf(state.atmos) + 1) % ATMOS_KEYS.length;
+    state.atmos = ATMOS_KEYS[idx];
+    syncModalChoices();
+    syncUI();
+    showToast(`אווירת אצטדיון: ${ATMOSPHERES[state.atmos].name}`, '', 1050);
+  });
+
+  dom.btnSound.addEventListener('click', () => {
+    sound.muted = !sound.muted;
+    dom.soundSvg.innerHTML = sound.muted
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/>';
+  });
+
+  dom.btnMenu.addEventListener('click', () => {
+    state.paused = true;
+    syncStatsModal();
+    syncModalChoices();
+    syncUI();
+    dom.setupModal.classList.remove('hidden');
+  });
+
+  dom.btnCloseSetup.addEventListener('click', () => {
+    dom.setupModal.classList.add('hidden');
+    state.paused = false;
+    syncUI();
+  });
+
+  // Bottom Dock Controls
+  dom.btnPause.addEventListener('click', () => {
+    if (state.matchOver) return;
+    state.paused = !state.paused;
+    syncUI();
+  });
+
+  dom.btnModeQuick.addEventListener('click', () => {
+    sound.playUiPop();
+    const idx = (MODE_KEYS.indexOf(state.mode) + 1) % MODE_KEYS.length;
+    state.mode = MODE_KEYS[idx];
+    syncModalChoices();
+    startNewMatch();
+    showToast(`מצב משחק: ${MODE_LABELS[state.mode]}`, '', 1100);
+  });
+
+  dom.btnAimAssist.addEventListener('click', () => {
+    sound.playUiPop();
+    state.showTrail = !state.showTrail;
+    syncUI();
+  });
+
+  dom.btnRestart.addEventListener('click', () => {
+    sound.unlock();
+    startNewMatch();
+  });
+
+  // Setup Modal Selections
+  let pendingDiff = state.diff;
+  let pendingMode = state.mode;
+  let pendingAtmos = state.atmos;
+
+  function syncModalChoices() {
+    pendingDiff = state.diff;
+    pendingMode = state.mode;
+    pendingAtmos = state.atmos;
+    dom.diffChoices.querySelectorAll('.choice-card').forEach(b => b.classList.toggle('selected', b.dataset.diff === pendingDiff));
+    dom.modeChoices.querySelectorAll('.choice-card').forEach(b => b.classList.toggle('selected', b.dataset.mode === pendingMode));
+    dom.atmosChoices.querySelectorAll('.choice-card').forEach(b => b.classList.toggle('selected', b.dataset.atmos === pendingAtmos));
+  }
+
+  dom.diffChoices.addEventListener('click', (e) => {
+    const b = e.target.closest('.choice-card');
+    if (!b) return;
+    pendingDiff = b.dataset.diff;
+    dom.diffChoices.querySelectorAll('.choice-card').forEach(el => el.classList.toggle('selected', el === b));
+  });
+
+  dom.modeChoices.addEventListener('click', (e) => {
+    const b = e.target.closest('.choice-card');
+    if (!b) return;
+    pendingMode = b.dataset.mode;
+    dom.modeChoices.querySelectorAll('.choice-card').forEach(el => el.classList.toggle('selected', el === b));
+  });
+
+  dom.atmosChoices.addEventListener('click', (e) => {
+    const b = e.target.closest('.choice-card');
+    if (!b) return;
+    pendingAtmos = b.dataset.atmos;
+    dom.atmosChoices.querySelectorAll('.choice-card').forEach(el => el.classList.toggle('selected', el === b));
+  });
+
+  dom.btnPlayNow.addEventListener('click', () => {
+    sound.unlock();
+    state.diff = pendingDiff;
+    state.mode = pendingMode;
+    state.atmos = pendingAtmos;
+    dom.setupModal.classList.add('hidden');
+    startNewMatch();
+  });
+
+  dom.btnRematch.addEventListener('click', () => {
+    sound.unlock();
+    startNewMatch();
+  });
+
+  dom.btnEndMenu.addEventListener('click', () => {
+    dom.endModal.classList.add('hidden');
+    syncStatsModal();
+    syncModalChoices();
+    dom.setupModal.classList.remove('hidden');
+  });
+
+  // --------------------------------------------------------------------------
+  // 12. BOOT & 60 FPS RENDER LOOP
+  // --------------------------------------------------------------------------
+  syncStatsModal();
+  syncModalChoices();
+  state.paused = true; // Gentle live-scrolling stadium preview behind setup modal!
+  prepareNextKick();
+  syncUI();
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.04, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    stepSimulation(dt);
+    renderStadium(ts / 1000);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();

@@ -1,0 +1,62 @@
+{
+  "kick": {
+    "local": "sounds/kick.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/football_kick_in_grass.ogg",
+      "https://actions.google.com/sounds/v1/sports/football_punts.ogg"
+    ],
+    "maxDur": 0.42,
+    "gain": 0.96
+  },
+  "glove_catch": {
+    "local": "sounds/glove_catch.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/football_catch_and_tuck.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/woodblock_hit.ogg"
+    ],
+    "maxDur": 0.34,
+    "gain": 0.94
+  },
+  "glove_parry": {
+    "local": "sounds/glove_parry.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/football_punts.ogg",
+      "https://actions.google.com/sounds/v1/impacts/stone_drop.ogg"
+    ],
+    "maxDur": 0.38,
+    "gain": 0.92
+  },
+  "net_goal": {
+    "local": "sounds/net_goal.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/soccer_ball_in_net.ogg"
+    ],
+    "maxDur": 0.68,
+    "gain": 0.95
+  },
+  "post_clang": {
+    "local": "sounds/post_clang.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/impacts/metal_thud_and_fall.ogg",
+      "https://actions.google.com/sounds/v1/impacts/stone_drop.ogg"
+    ],
+    "maxDur": 0.55,
+    "gain": 0.94
+  },
+  "crowd_cheer": {
+    "local": "sounds/crowd_cheer.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 2.3,
+    "gain": 0.64
+  },
+  "ui_pop": {
+    "local": "sounds/ui_pop.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.22,
+    "gain": 0.68
+  }
+}
