@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090c14" />
+  <title>רברסי 3D מלכותי — Royal Reversi 3D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. Chess-Style Royal Top Header -->
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <div class="brand-title">👑 רברסי 3D מלכותי</div>
+        <div class="brand-sub" id="topSub">מול מנוע AI רב-אמן • תלת-ממד</div>
+      </div>
+      <div class="top-actions">
+        <button id="btnView3d" class="pill-btn gold-outline active" title="החלף מבט 3D / 2D">📐 3D</button>
+        <button id="btnTheme" class="pill-btn icon" title="עיצוב לוח">🎨</button>
+        <button id="btnSound" class="pill-btn icon" title="סאונד">🔊</button>
+        <button id="btnMenu" class="pill-btn icon gold-outline" title="תפריט והגדרות">⚙️</button>
+      </div>
+    </header>
+
+    <!-- 2. Top Opponent Card (AI or Player 2) -->
+    <section class="player-card" id="topPlayerCard">
+      <div class="player-info">
+        <div class="disc-avatar">
+          <img id="topAvatarImg" src="sprites/disc_white_3d.png" alt="יריב" />
+        </div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span class="player-name" id="topPlayerName">AI טקטיקן</span>
+            <span class="elo-badge" id="topEloBadge">ELO 1450</span>
+          </div>
+          <div class="player-status" id="topPlayerStatus">ממתין לתורו</div>
+        </div>
+      </div>
+      <div class="score-cluster">
+        <span class="delta-pill" id="topDelta">+0</span>
+        <span class="disc-count" id="topScore">2</span>
+      </div>
+    </section>
+
+    <!-- 3. Live Chess-Engine Evaluation Bar -->
+    <div class="eval-wrap">
+      <div class="eval-bar" dir="ltr">
+        <div class="eval-black-fill" id="evalBlackFill"></div>
+      </div>
+      <span class="eval-label" id="evalLabel">שוויון 50%</span>
+    </div>
+
+    <!-- 4. 3D Tabletop Canvas Stage -->
+    <main class="board-stage" id="boardStage">
+      <canvas id="boardCanvas"></canvas>
+      <div class="stage-toast" id="stageToast">התור עובר!</div>
+    </main>
+
+    <!-- 5. Bottom Player Card (You / Player 1) -->
+    <section class="player-card active-turn" id="botPlayerCard">
+      <div class="player-info">
+        <div class="disc-avatar">
+          <img id="botAvatarImg" src="sprites/disc_black_3d.png" alt="אתה" />
+        </div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span class="player-name" id="botPlayerName">אתה (שחור)</span>
+            <span class="elo-badge" id="botMovesBadge">4 מהלכים</span>
+          </div>
+          <div class="player-status" id="botPlayerStatus">תורך לשחק • הקש על משבצת</div>
+        </div>
+      </div>
+      <div class="score-cluster">
+        <span class="delta-pill" id="botDelta">+0</span>
+        <span class="disc-count gold" id="botScore">2</span>
+      </div>
+    </section>
+
+    <!-- 6. Algebraic Move History Strip -->
+    <div class="history-ribbon" id="historyRibbon">
+      <span class="hist-chip">תחילת משחק • 4 אבנים</span>
+    </div>
+
+    <!-- 7. Chess-Style Bottom Action Dock -->
+    <nav class="bottom-dock">
+      <button id="btnUndo" class="dock-btn" disabled>
+        <span class="ico">↩️</span>
+        <span class="lbl">בטל מהלך</span>
+      </button>
+      <button id="btnHint" class="dock-btn">
+        <span class="ico">💡</span>
+        <span class="lbl">רמז AI</span>
+      </button>
+      <button id="btnHintsToggle" class="dock-btn active">
+        <span class="ico">👁️</span>
+        <span class="lbl">מספר הפיכות</span>
+      </button>
+      <button id="btnRestart" class="dock-btn">
+        <span class="ico">🔄</span>
+        <span class="lbl">משחק חדש</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Setup / Settings Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">👑 רברסי 3D מלכותי</div>
+        <button id="btnCloseSetup" class="pill-btn icon">✕</button>
+      </div>
+      <div class="modal-desc">
+        רברסי (Othello) בתלת-ממד עם אבני שיש וזהב מרונדרות ב-9 זוויות היפוך, צלילי עץ ושיש אמיתיים ו-4 מנועי AI נפרדים.
+      </div>
+
+      <div class="sec-lbl">מצב משחק</div>
+      <div class="grid-2" id="modeChoices">
+        <button class="choice-card selected" data-mode="ai">
+          <span class="ico">🤖</span>
+          <span class="ttl">מול מנוע AI</span>
+          <span class="sub">4 מנועים נפרדים</span>
+        </button>
+        <button class="choice-card" data-mode="pvp">
+          <span class="ico">👥</span>
+          <span class="ttl">2 שחקנים</span>
+          <span class="sub">על אותו מכשיר</span>
+        </button>
+      </div>
+
+      <div id="aiConfigWrap">
+        <div class="sec-lbl">בחר מנוע בינה מלאכותית (מנוע ייעודי לכל רמה)</div>
+        <div class="grid-2" id="diffChoices">
+          <button class="choice-card" data-diff="novice">
+            <span class="ico">🌱</span>
+            <span class="ttl">קל • מתחיל</span>
+            <span class="sub">מנוע חמדני • ELO 850</span>
+          </button>
+          <button class="choice-card selected" data-diff="tactical">
+            <span class="ico">⚔️</span>
+            <span class="ttl">בינוני • טקטיקן</span>
+            <span class="sub">פינות ושוליים • ELO 1450</span>
+          </button>
+          <button class="choice-card" data-diff="master">
+            <span class="ico">👑</span>
+            <span class="ttl">קשה • אמן</span>
+            <span class="sub">Alpha-Beta 4 + ניידות • 2050</span>
+          </button>
+          <button class="choice-card" data-diff="grandmaster">
+            <span class="ico">🔥</span>
+            <span class="ttl">מאסטר • רב-אמן</span>
+            <span class="sub">יציבות + פתרון סוף משחק • 2550</span>
+          </button>
+        </div>
+
+        <div class="sec-lbl">הצבע שלך</div>
+        <div class="grid-2" id="sideChoices">
+          <button class="choice-card selected" data-side="1">
+            <span class="ico">⚫</span>
+            <span class="ttl">שחור (אוניקס)</span>
+            <span class="sub">מתחיל ראשון</span>
+          </button>
+          <button class="choice-card" data-side="2">
+            <span class="ico">⚪</span>
+            <span class="ttl">לבן (שנהב)</span>
+            <span class="sub">משחק שני</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sec-lbl">ערכת עיצוב ללוח 3D</div>
+      <div class="grid-3" id="themeChoices">
+        <button class="choice-card selected" data-theme="emerald">
+          <span class="ico">🟢</span>
+          <span class="ttl">אמרלד</span>
+          <span class="sub">טורניר קלאסי</span>
+        </button>
+        <button class="choice-card" data-theme="royal">
+          <span class="ico">🔵</span>
+          <span class="ttl">כחול מלכותי</span>
+          <span class="sub">ספיר וזהב</span>
+        </button>
+        <button class="choice-card" data-theme="walnut">
+          <span class="ico">🟤</span>
+          <span class="ttl">אגוז ושיש</span>
+          <span class="sub">סגנון שחמט</span>
+        </button>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-val" id="statWins">0</div>
+          <div class="stat-lbl">ניצחונות</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statStreak">0</div>
+          <div class="stat-lbl">רצף שיא</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statBestDiff">0</div>
+          <div class="stat-lbl">מקס׳ אבנים</div>
+        </div>
+      </div>
+
+      <button id="btnPlayNow" class="cta-gold">🚀 התחל משחק חדש</button>
+    </div>
+  </div>
+
+  <!-- Game Over Royal Modal -->
+  <div class="modal-backdrop hidden" id="endModal">
+    <div class="modal-card">
+      <div class="result-hero">
+        <div class="result-crown" id="endCrown">👑</div>
+        <div class="result-title" id="endTitle">ניצחון מלכותי!</div>
+        <div class="modal-desc" id="endSub">שלטת בפינות ובלוח לאורך כל המשחק</div>
+      </div>
+
+      <div class="result-score-big">
+        <div class="res-side">
+          <img src="sprites/disc_black_3d.png" alt="שחור" />
+          <div class="res-num" id="endBlackNum">38</div>
+          <div class="res-lbl" id="endBlackLbl">שחור</div>
+        </div>
+        <div style="font-size:24px;font-weight:900;color:var(--gold)">:</div>
+        <div class="res-side">
+          <img src="sprites/disc_white_3d.png" alt="לבן" />
+          <div class="res-num" id="endWhiteNum">26</div>
+          <div class="res-lbl" id="endWhiteLbl">לבן</div>
+        </div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-val" id="endCorners">0/4</div>
+          <div class="stat-lbl">פינות שלך</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="endMaxFlip">0</div>
+          <div class="stat-lbl">שיא היפוך בתור</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="endMoves">0</div>
+          <div class="stat-lbl">סה״כ מהלכים</div>
+        </div>
+      </div>
+
+      <button id="btnRematch" class="cta-gold">🔄 משחק חוזר</button>
+      <button id="btnEndMenu" class="cta-secondary">⚙️ שנה רמת קושי / הגדרות</button>
+    </div>
+  </div>
+
+  <script src="reversi3d.js"></script>
+</body>
+</html>

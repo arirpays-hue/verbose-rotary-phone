@@ -1,0 +1,58 @@
+{
+  "place": {
+    "local": "sounds/place.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/woodblock_hit.ogg"
+    ],
+    "maxDur": 0.24,
+    "gain": 0.92
+  },
+  "flip": {
+    "local": "sounds/flip.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"
+    ],
+    "maxDur": 0.2,
+    "gain": 0.72
+  },
+  "corner": {
+    "local": "sounds/corner.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/impacts/stone_drop.ogg"
+    ],
+    "maxDur": 0.36,
+    "gain": 0.95
+  },
+  "hint": {
+    "local": "sounds/hint.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.2,
+    "gain": 0.65
+  },
+  "undo": {
+    "local": "sounds/undo.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/office/button_push.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.6
+  },
+  "win": {
+    "local": "sounds/win.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/xylophone_tip_toe_scale_up.ogg"
+    ],
+    "maxDur": 1.6,
+    "gain": 0.78
+  },
+  "cheer": {
+    "local": "sounds/cheer.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 2.3,
+    "gain": 0.55
+  }
+}
