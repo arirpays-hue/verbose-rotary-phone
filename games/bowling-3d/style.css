@@ -1,0 +1,253 @@
+/* OmniBeat Bowling Pro 3D — Luxury Neon Alley Vector UI */
+:root {
+  --bg-top: #070b14;
+  --bg-mid: #0e1424;
+  --bg-bot: #050811;
+  --panel: rgba(15, 22, 38, 0.86);
+  --border: rgba(240, 202, 114, 0.26);
+  --border-soft: rgba(255, 255, 255, 0.11);
+  --gold: #f0ca72;
+  --gold-bright: #fbe3a5;
+  --cyan: #38e8ff;
+  --emerald: #34d399;
+  --crimson: #f87171;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px));
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 18%, #1a213c 0%, var(--bg-mid) 46%, var(--bg-bot) 100%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Heebo", "Rubik", sans-serif;
+  touch-action: none;
+}
+
+.svg-ico { width: 18px; height: 18px; display: inline-block; flex-shrink: 0; vertical-align: middle; }
+
+.app-shell {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  padding-top: calc(8px + var(--safe-top));
+  padding-bottom: calc(10px + var(--safe-bottom));
+  padding-left: calc(10px + var(--safe-left));
+  padding-right: calc(10px + var(--safe-right));
+  max-width: 680px; margin: 0 auto; gap: 6px;
+}
+
+/* 1. Top Header */
+.top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.brand-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-crest {
+  width: 34px; height: 34px; border-radius: 11px;
+  background: linear-gradient(135deg, rgba(240, 202, 114, 0.22), rgba(56, 232, 255, 0.16));
+  border: 1.5px solid rgba(240, 202, 114, 0.50);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--gold-bright); flex-shrink: 0;
+}
+.brand-text { display: flex; flex-direction: column; min-width: 0; }
+.brand-title {
+  font-size: 16.5px; font-weight: 900; letter-spacing: 0.2px;
+  background: linear-gradient(90deg, #fff7e2 0%, var(--gold) 55%, var(--cyan) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.brand-sub { font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.pill-btn {
+  background: var(--panel); border: 1px solid var(--border-soft); border-radius: 12px;
+  color: var(--text); font-family: inherit; font-size: 11.5px; font-weight: 800;
+  height: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  cursor: pointer; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.pill-btn.icon { width: 34px; padding: 0; }
+.pill-btn.gold-outline { border-color: var(--border); color: var(--gold-bright); }
+.pill-btn.active { background: rgba(240, 202, 114, 0.20); border-color: var(--gold); color: var(--gold-bright); }
+.pill-btn:active { transform: scale(0.93); }
+
+/* 2. Player Cards */
+.player-card {
+  background: var(--panel); border: 1.5px solid var(--border-soft); border-radius: 15px;
+  padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.player-card.active-turn {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(240, 202, 114, 0.14), rgba(15, 22, 38, 0.92));
+  box-shadow: 0 0 18px rgba(240, 202, 114, 0.18);
+}
+.player-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.ball-avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.ball-avatar img { width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
+.player-meta { display: flex; flex-direction: column; min-width: 0; }
+.player-name-row { display: flex; align-items: center; gap: 6px; }
+.player-name { font-size: 13.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.elo-badge {
+  font-size: 9.5px; font-weight: 800; color: var(--gold-bright);
+  background: rgba(240, 202, 114, 0.16); border: 1px solid rgba(240, 202, 114, 0.36);
+  border-radius: 999px; padding: 1px 7px; white-space: nowrap;
+}
+.elo-badge.cyan { color: var(--cyan); background: rgba(56, 232, 255, 0.14); border-color: rgba(56, 232, 255, 0.36); }
+.player-status { font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.score-cluster { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.delta-pill {
+  font-size: 10.5px; font-weight: 900; color: var(--emerald);
+  background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.38);
+  border-radius: 999px; padding: 2px 7px; opacity: 0; transform: translateY(3px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.delta-pill.show { opacity: 1; transform: translateY(0); }
+.score-num { font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 34px; text-align: center; color: #fff; }
+.score-num.gold { color: var(--gold-bright); }
+
+/* 3. Live Advantage Evaluation Bar */
+.eval-wrap { display: flex; align-items: center; gap: 8px; padding: 0 2px; flex-shrink: 0; }
+.eval-bar {
+  flex: 1; height: 8px; border-radius: 999px;
+  background: linear-gradient(90deg, #b91c1c, #f87171);
+  border: 1px solid rgba(240, 202, 114, 0.30); overflow: hidden; display: flex;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.eval-p1-fill {
+  height: 100%; width: 50%;
+  background: linear-gradient(90deg, #06b6d4, #f0ca72);
+  border-inline-end: 2px solid #fff;
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.eval-label { font-size: 10px; font-weight: 800; color: var(--gold); min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* 4. Official Bowling Scorecard Strip */
+.scorecard-strip {
+  display: flex; align-items: stretch; gap: 4px; overflow-x: auto; scrollbar-width: none;
+  flex-shrink: 0; padding: 1px 0; direction: ltr;
+}
+.scorecard-strip::-webkit-scrollbar { display: none; }
+.fr-box {
+  min-width: 44px; flex: 1; background: rgba(14, 21, 36, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 9px; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.fr-box.cur { border-color: var(--cyan); box-shadow: 0 0 10px rgba(56, 232, 255, 0.25); }
+.fr-top {
+  display: flex; justify-content: space-between; font-size: 9px; font-weight: 900;
+  background: rgba(255, 255, 255, 0.05); border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.fr-idx { color: var(--muted); padding: 1px 4px; }
+.fr-rolls { display: flex; gap: 2px; padding: 1px 4px; color: var(--gold-bright); }
+.fr-tot { font-size: 11px; font-weight: 900; text-align: center; padding: 2px 2px; color: #fff; min-height: 18px; }
+
+/* 5. 3D Alley Stage */
+.alley-stage {
+  flex: 1; min-height: 0; position: relative; border-radius: 18px; overflow: hidden;
+  border: 1.5px solid rgba(240, 202, 114, 0.26);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+  background: #060a14;
+}
+#alleyCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#alleyCanvas:active { cursor: grabbing; }
+
+.stage-toast {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%) scale(0.90);
+  background: rgba(8, 14, 26, 0.94); border: 1.5px solid var(--gold); border-radius: 999px;
+  padding: 7px 18px; font-size: 14px; font-weight: 900; color: var(--gold-bright);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65); pointer-events: none;
+  opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease; white-space: nowrap; z-index: 15;
+}
+.stage-toast.strike { border-color: var(--cyan); color: #e0f2fe; }
+.stage-toast.gutter { border-color: var(--crimson); color: #fee2e2; }
+.stage-toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+/* 6. Bottom Vector Action Dock */
+.bottom-dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; flex-shrink: 0; }
+.dock-btn {
+  background: var(--panel); border: 1px solid var(--border-soft); border-radius: 14px;
+  padding: 7px 4px; color: var(--text); font-family: inherit;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  cursor: pointer; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.dock-btn .ico-wrap { color: var(--gold-bright); display: flex; align-items: center; justify-content: center; }
+.dock-btn .lbl { font-size: 10.5px; font-weight: 800; color: #e2e8f0; }
+.dock-btn.active { background: rgba(240, 202, 114, 0.18); border-color: var(--gold); }
+.dock-btn:active { transform: scale(0.94); }
+
+/* 7. Setup & Game Over Modals */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(4, 8, 16, 0.80);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 40;
+  transition: opacity 0.2s ease;
+}
+.modal-backdrop.hidden { opacity: 0; pointer-events: none; }
+.modal-card {
+  width: 100%; max-width: 435px; max-height: 90vh; overflow-y: auto;
+  background: linear-gradient(165deg, rgba(18, 26, 44, 0.98), rgba(9, 13, 24, 0.99));
+  border: 1.5px solid var(--border); border-radius: 26px; padding: 20px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.74); direction: rtl;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.modal-title-wrap { display: flex; align-items: center; gap: 8px; }
+.modal-title {
+  font-size: 19px; font-weight: 900;
+  background: linear-gradient(90deg, #fff6dc, var(--gold), var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.modal-desc { font-size: 12px; color: var(--muted); line-height: 1.48; margin-bottom: 10px; }
+.sec-lbl { font-size: 11px; font-weight: 800; color: var(--gold); margin: 11px 0 6px; letter-spacing: 0.3px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.choice-card {
+  background: rgba(255, 255, 255, 0.04); border: 1.5px solid rgba(255, 255, 255, 0.10);
+  border-radius: 14px; padding: 9px 6px; color: var(--text); font-family: inherit;
+  cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: all 0.15s ease;
+}
+.choice-card .c-ico { color: var(--gold-bright); display: flex; align-items: center; justify-content: center; }
+.choice-card .ttl { font-size: 12px; font-weight: 900; }
+.choice-card .sub { font-size: 9.5px; color: var(--muted); text-align: center; }
+.choice-card.selected { background: rgba(240, 202, 114, 0.17); border-color: var(--gold); box-shadow: 0 0 16px rgba(240, 202, 114, 0.20); }
+.stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.stat-box { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 8px 6px; text-align: center; }
+.stat-val { font-size: 17px; font-weight: 900; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+.stat-lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+.cta-primary {
+  width: 100%; margin-top: 15px; padding: 13px; border: none; border-radius: 16px;
+  background: linear-gradient(135deg, #f3d285, #c9953c); color: #161006;
+  font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  box-shadow: 0 10px 26px rgba(240, 202, 114, 0.30); transition: transform 0.12s ease;
+}
+.cta-primary:active { transform: scale(0.97); }
+.cta-secondary {
+  width: 100%; margin-top: 8px; padding: 11px; border: 1px solid var(--border); border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.result-hero { text-align: center; padding: 4px 0 8px; }
+.result-badge-wrap {
+  width: 58px; height: 58px; margin: 0 auto 6px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(240, 202, 114, 0.24), rgba(56, 232, 255, 0.16));
+  border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; color: var(--gold-bright);
+}
+.result-title { font-size: 22px; font-weight: 900; color: #fff; }
+.result-score-big {
+  display: flex; align-items: center; justify-content: center; gap: 18px; margin: 12px 0;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); border-radius: 18px; padding: 12px;
+}
+.res-side { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.res-side img { width: 34px; height: 34px; }
+.res-num { font-size: 26px; font-weight: 900; color: #fff; }
+.res-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
+
+@media (max-height: 620px) {
+  .app-shell { gap: 4px; }
+  .player-card { padding: 4px 10px; }
+  .score-num { font-size: 19px; }
+  .dock-btn { padding: 5px 4px; }
+}
