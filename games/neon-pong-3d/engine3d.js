@@ -859,6 +859,7 @@
       rotA: 0, rotB: 0,
       held,
       isServeToss: false,
+      serveBouncing: false,
       lastHitter: null,       // 'player' | 'ai' | 'throw'
       playerSideBounces: 0,
       aiSideBounces: 0,
@@ -918,9 +919,9 @@
     dom.teleSpin.textContent = 'ספין: ' + game.lastSpinText;
 
     const mainB = game.balls[0];
-    const isHolding = mainB && mainB.held;
-    dom.throwPad.classList.toggle('pulse', isHolding || game.phase === 'serve_ready');
-    dom.throwText.textContent = isHolding ? 'זרוק / הגש' : 'תפוס וזרוק';
+    const isReadyBounce = mainB && (mainB.held || mainB.serveBouncing);
+    dom.throwPad.classList.toggle('pulse', isReadyBounce || game.phase === 'serve_ready');
+    dom.throwText.textContent = isReadyBounce ? 'זרוק / הגש' : 'הקפץ שוב';
   }
 
   function spawnTargets(count = 3) {
@@ -968,44 +969,75 @@
     game.sparks = [];
     game.targets = [];
 
-    // Reset player to comfortable baseline ready stance
-    game.player.userZ = -1.58;
-    game.player.targetZ = -1.58;
-    game.player.z = -1.58;
-    game.player.x = 0.12;
-    game.player.y = 0.96;
+    // Reset player to comfortable baseline ready stance right behind the table
+    game.player.userZ = -1.42;
+    game.player.targetZ = -1.42;
+    game.player.z = -1.42;
+    game.player.x = 0.28;
+    game.player.y = 0.98;
     syncDepthRailUI();
 
     if (mode === 'match') {
       prepareServe('player');
-      showBanner('🏆 משחק 11 נקודות', 'לחץ על "זרוק / הגש" והחבט בכדור באוויר!', 2.2);
+      showBanner('🏆 משחק 11 נקודות', 'הכדור מקפץ על השולחן — חבוט בו עם המטקה ליריב!', 2.4);
     } else if (mode === 'freeroom') {
       game.phase = 'freeroom';
-      game.balls = [makeBall(true)];
-      showBanner('🏠 חדר 3D חופשי!', 'הזז את המטקה בכל החדר, החזק "זרוק" לזריקה חופשית או הקפץ על המטקה!', 2.6);
+      const b = makeBall(false);
+      startTableBounceBall(b, 0);
+      game.balls = [b];
+      showBanner('🏠 חדר 3D חופשי!', 'הכדור מקפץ על השולחן — חבוט בו, הקפץ או החזק "זרוק" לזריקה חופשית!', 2.6);
     } else {
       game.phase = 'freeroom';
-      game.balls = [makeBall(true)];
+      const b = makeBall(false);
+      startTableBounceBall(b, 0);
+      game.balls = [b];
       spawnTargets(3);
-      showBanner('🎯 אתגר מטרות 3D', 'פגע בטבעות הזוהרות בחבטות או בזריקות חופשיות!', 2.4);
+      showBanner('🎯 אתגר מטרות 3D', 'חבוט בכדור המקפץ על השולחן אל הטבעות הזוהרות!', 2.4);
     }
     updateHud();
+  }
+
+  function startTableBounceBall(b, targetX = 0) {
+    const safeX = clamp(targetX, -TABLE.halfW + 0.16, TABLE.halfW - 0.16);
+    b.held = false;
+    b.serveBouncing = true;
+    b.isServeToss = true;
+    b.x = safeX;
+    b.y = TABLE.y + 0.34;
+    b.z = -1.04; // Bouncing cleanly on the player's side of the table!
+    b.vx = 0;
+    b.vy = 1.55;
+    b.vz = 0;
+    b.spinX = 0;
+    b.spinY = 0;
+    b.spinZ = 0;
+    b.playerSideBounces = 0;
+    b.aiSideBounces = 0;
+    b.totalBounces = 0;
+    b.crossedNet = false;
+    b.lastHitter = null;
+    b.trail = [];
   }
 
   function prepareServe(who) {
     game.server = who;
     game.rally = 0;
-    game.balls = [makeBall(who === 'player')];
+    game.balls = [makeBall(false)];
     const b = game.balls[0];
     if (who === 'player') {
       game.phase = 'serve_ready';
-      b.held = true;
-      b.isServeToss = false;
-      b.lastHitter = null;
+      // Move paddle slightly aside so it doesn't accidentally auto-hit before the player swings
+      if (Math.abs(game.player.x) < 0.24) {
+        game.player.targetX = 0.30;
+        game.player.x = 0.30;
+      }
+      startTableBounceBall(b, 0);
+      game.player.hitCooldown = 0.32;
     } else {
       game.phase = 'serve_ai';
       game.aiServeTimer = 0.85;
       b.held = true;
+      b.serveBouncing = false;
       b.x = game.ai.x;
       b.y = game.ai.y + 0.08;
       b.z = game.ai.z - 0.16;
@@ -1079,33 +1111,20 @@
     sound.unlock();
     let b = game.balls[0];
     if (!b) {
-      b = makeBall(true);
+      b = makeBall(false);
       game.balls.push(b);
     }
     if (game.mode === 'match' && game.phase !== 'serve_ready' && game.phase !== 'serve_tossed') {
       return;
     }
-    const hp = getHoldPosition();
-    // Toss right in front of the paddle so the player can effortlessly swing & strike it mid-air!
-    b.held = false;
-    b.isServeToss = true;
-    b.x = clamp(game.player.x + (game.player.x > 0 ? -0.06 : 0.06), -ROOM.halfW + 0.2, ROOM.halfW - 0.2);
-    b.y = Math.max(0.86, game.player.y - 0.04);
-    b.z = clamp(game.player.z + 0.16, ROOM.nearZ + 0.25, ROOM.farZ - 0.35);
-    b.vx = (game.player.x - b.x) * 0.45;
-    b.vy = 3.25;  // Crisp high 3D serve toss (~0.54m peak arc!)
-    b.vz = 0.06;
-    b.spinX = 0; b.spinY = 0; b.spinZ = 0;
-    b.playerSideBounces = 0;
-    b.aiSideBounces = 0;
-    b.totalBounces = 0;
-    b.crossedNet = false;
-    b.lastHitter = null;
-    b.trail = [];
-
+    // Drop & bounce the ball cleanly on the table near player's X until they strike it!
+    const bounceX = clamp(game.player.x * 0.65, -TABLE.halfW + 0.16, TABLE.halfW - 0.16);
+    startTableBounceBall(b, bounceX);
+    b.vy = 2.95;
+    game.player.hitCooldown = 0.26;
     if (game.mode === 'match') {
-      game.phase = 'serve_tossed';
-      showBanner('חבוט בכדור באוויר! 🏓', 'הזז את המטקה דרך הכדור להנחתה', 1.15);
+      game.phase = 'serve_ready';
+      showBanner('חבוט בכדור המקפץ! 🏓', 'הזז את המטקה דרך הכדור ליריב', 1.15);
     }
     sound.playToss();
     updateHud();
@@ -1157,6 +1176,7 @@
     const hp = getHoldPosition();
     const tv = computeThrowVector(dxPx, dyPx);
     b.held = false;
+    b.serveBouncing = false;
     b.isServeToss = false;
     b.x = hp.x; b.y = hp.y; b.z = hp.z;
     b.vx = tv.vx; b.vy = tv.vy; b.vz = tv.vz;
@@ -1186,12 +1206,14 @@
         startMode('match', game.diff);
       } else {
         prepareServe('player');
-        showBanner('הכדור אצלך!', 'לחץ על "זרוק / הגש" להתחלה', 1.1);
+        showBanner('הכדור מקפץ על השולחן! 🏓', 'חבוט בו עם המטקה ליריב', 1.2);
       }
     } else {
-      game.balls = [makeBall(true)];
+      const b = makeBall(false);
+      startTableBounceBall(b, 0);
+      game.balls = [b];
       game.juggleCount = 0;
-      showBanner('✋ תפסת את הכדור!', 'זרוק או הקפץ אותו בחדר', 1.0);
+      showBanner('הכדור חזר לשולחן! 🏓', 'חבוט בו או החזק "זרוק" לזריקה חופשית', 1.1);
       updateHud();
     }
   }
@@ -1224,7 +1246,10 @@
     // Smooth player 3D paddle motion + optional gentle Match Z-assist
     const mainB = game.balls[0];
     let desiredZ = p.userZ;
-    if (game.mode === 'match' && game.depthAssist && mainB && !mainB.held && mainB.vz < -0.5 && mainB.z < 0.2 && mainB.z > p.userZ - 0.55) {
+    if (mainB && mainB.serveBouncing && Math.abs(p.targetX - mainB.x) < 0.72) {
+      // Smoothly bring paddle depth to the bouncing ball's table plane when the player moves in to strike!
+      desiredZ = mainB.z - 0.06;
+    } else if (game.mode === 'match' && game.depthAssist && mainB && !mainB.held && mainB.vz < -0.5 && mainB.z < 0.2 && mainB.z > p.userZ - 0.55) {
       // Gently assist Z toward incoming ball strike plane while still respecting player's depth slider!
       const idealZ = clamp(mainB.z - 0.12, p.userZ - 0.38, Math.min(-0.22, p.userZ + 0.42));
       desiredZ = p.userZ * 0.62 + idealZ * 0.38;
@@ -1377,21 +1402,35 @@
           if (prevY >= TABLE.y + PHYS.ballR * 0.4 && b.y <= TABLE.y + PHYS.ballR && b.vy < 0) {
             b.y = TABLE.y + PHYS.ballR;
             const impact = Math.abs(b.vy);
-            b.vy = impact * PHYS.tableRest;
-            // Spin-surface friction kick! Topspin kicks forward, backspin brakes!
-            b.vz += clamp(b.spinX * 0.017, -1.6, 1.6);
-            b.vx += clamp(b.spinY * 0.014, -1.2, 1.2);
-            b.spinX *= 0.72;
-            b.totalBounces++;
 
-            if (impact > 0.35) {
-              sound.playTableBounce(impact / 5.5, b.x / ROOM.halfW);
-              addRipple(b.x, TABLE.y + 0.003, b.z, 'y', b.z < 0 ? '#f87171' : '#38bdf8');
+            if (b.serveBouncing) {
+              // Perpetual rhythmic tabletop serve bounce until the player strikes it!
+              b.vy = 2.78;
+              b.vx *= 0.25;
+              b.vz *= 0.25;
+              b.x = clamp(b.x, -TABLE.halfW + 0.14, TABLE.halfW - 0.14);
+              b.z = clamp(b.z, -TABLE.halfL + 0.20, -0.45);
+              if (!game.paused && impact > 0.35) {
+                sound.playTableBounce(0.32, b.x / ROOM.halfW);
+                addRipple(b.x, TABLE.y + 0.003, b.z, 'y', '#fbbf24');
+              }
+            } else {
+              b.vy = impact * PHYS.tableRest;
+              // Spin-surface friction kick! Topspin kicks forward, backspin brakes!
+              b.vz += clamp(b.spinX * 0.017, -1.6, 1.6);
+              b.vx += clamp(b.spinY * 0.014, -1.2, 1.2);
+              b.spinX *= 0.72;
+              b.totalBounces++;
+
+              if (impact > 0.35) {
+                sound.playTableBounce(impact / 5.5, b.x / ROOM.halfW);
+                addRipple(b.x, TABLE.y + 0.003, b.z, 'y', b.z < 0 ? '#f87171' : '#38bdf8');
+              }
             }
 
             if (b.z < 0) {
-              b.playerSideBounces++;
-              if (game.mode === 'match' && game.phase === 'rally') {
+              if (!b.serveBouncing) b.playerSideBounces++;
+              if (!b.serveBouncing && game.mode === 'match' && game.phase === 'rally') {
                 if (b.lastHitter === 'player' && b.playerSideBounces >= 2) {
                   awardPoint('ai', 'כדור כפול בצד שלך');
                 } else if (b.lastHitter === 'ai' && b.playerSideBounces >= 2) {
@@ -1485,9 +1524,9 @@
           const dy = b.y - p.y;
           const dz = b.z - p.z;
           const radialDist = Math.hypot(dx, dy);
-          const hitRadius = 0.215; // generous tactile 3D paddle sweet-spot
-          const zThick = 0.16 + Math.abs(b.vz - p.vz) * h * 1.4;
-          const movingToward = (b.vz < 0.8) || b.isServeToss || game.mode !== 'match' || (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz) > 0.45);
+          const hitRadius = b.serveBouncing ? 0.24 : 0.215; // generous tactile 3D paddle sweet-spot
+          const zThick = (b.serveBouncing ? 0.28 : 0.16) + Math.abs(b.vz - p.vz) * h * 1.4;
+          const movingToward = (b.vz < 0.8) || b.isServeToss || b.serveBouncing || game.mode !== 'match' || (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz) > 0.45);
 
           if (radialDist <= hitRadius && Math.abs(dz) <= zThick && movingToward) {
             strikeBallByPlayer(b, p, dx, dy);
@@ -1635,13 +1674,14 @@
     }
 
     b.z = Math.max(b.z, p.z + 0.06);
+    b.serveBouncing = false;
     b.isServeToss = false;
     b.lastHitter = 'player';
     b.playerSideBounces = 0;
     b.aiSideBounces = 0;
     b.crossedNet = false;
 
-    if (game.mode === 'match' && game.phase === 'serve_tossed') {
+    if (game.mode === 'match' && (game.phase === 'serve_ready' || game.phase === 'serve_tossed')) {
       game.phase = 'rally';
       game.rally = 1;
     } else {
@@ -2048,8 +2088,8 @@
     const key = game.ballColor === 'white' ? 'ball_white' : 'ball_orange';
 
     ctx.save();
-    if (b.held) {
-      // Soft halo when ball is ready to toss in hand
+    if (b.held || b.serveBouncing) {
+      // Soft golden halo when ball is bouncing ready to serve
       const hg = ctx.createRadialGradient(p.x, p.y, rPx * 0.5, p.x, p.y, rPx * 2.2);
       hg.addColorStop(0, 'rgba(251, 191, 36, 0.40)');
       hg.addColorStop(1, 'rgba(251, 191, 36, 0)');
@@ -2380,10 +2420,13 @@
     dom.throwPad.setPointerCapture(e.pointerId);
     dom.throwPad.classList.add('aiming');
 
-    // Bring ball into hand if not mid-rally in match mode
+    // Show aimed throw preview immediately without gluing ball to paddle unless dragging!
     if (game.mode !== 'match' || game.phase === 'serve_ready') {
-      if (!game.balls[0]) game.balls.push(makeBall(true));
-      game.balls[0].held = true;
+      if (!game.balls[0]) {
+        const nb = makeBall(false);
+        startTableBounceBall(nb, 0);
+        game.balls.push(nb);
+      }
       updateThrowPreview();
     }
   });

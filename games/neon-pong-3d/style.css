@@ -10,10 +10,10 @@
   --emerald: #34d399;
   --text: #f8fafc;
   --muted: #94a3b8;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px));
 }
 
 * {
@@ -48,7 +48,7 @@ html, body {
 /* Top HUD Bar */
 .hud-top {
   position: fixed;
-  top: calc(10px + var(--safe-top));
+  top: calc(14px + var(--safe-top));
   left: calc(10px + var(--safe-left));
   right: calc(10px + var(--safe-right));
   display: flex;
@@ -220,7 +220,7 @@ html, body {
 /* Telemetry Mini Chip (Speed / Spin / Position in Room) */
 .room-telemetry {
   position: fixed;
-  top: calc(68px + var(--safe-top));
+  top: calc(74px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -245,7 +245,7 @@ html, body {
 .depth-rail-wrap {
   position: fixed;
   left: calc(12px + var(--safe-left));
-  bottom: calc(26px + var(--safe-bottom));
+  bottom: calc(30px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -329,7 +329,7 @@ html, body {
 .action-cluster {
   position: fixed;
   right: calc(14px + var(--safe-right));
-  bottom: calc(22px + var(--safe-bottom));
+  bottom: calc(30px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -345,8 +345,8 @@ html, body {
 }
 
 .throw-pad {
-  width: 82px;
-  height: 82px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   background: radial-gradient(circle at 32% 28%, rgba(251, 146, 60, 0.95), rgba(234, 88, 12, 0.88) 65%, rgba(154, 52, 18, 0.94));
   border: 2.5px solid rgba(255, 237, 213, 0.85);
