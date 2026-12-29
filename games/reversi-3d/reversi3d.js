@@ -433,17 +433,17 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. FOUR SEPARATE DEDICATED AI ENGINES (Novice / Tactical / Master / Grandmaster)
+  // 6. FOUR SEPARATE DEDICATED AI ENGINES (Human-Calibrated & Fun to Beat!)
   // --------------------------------------------------------------------------
   const POS_WEIGHTS = new Int16Array([
-    120, -25,  20,   8,   8,  20, -25, 120,
-    -25, -45,  -4,  -2,  -2,  -4, -45, -25,
-     20,  -4,  14,   4,   4,  14,  -4,  20,
-      8,  -2,   4,   2,   2,   4,  -2,   8,
-      8,  -2,   4,   2,   2,   4,  -2,   8,
-     20,  -4,  14,   4,   4,  14,  -4,  20,
-    -25, -45,  -4,  -2,  -2,  -4, -45, -25,
-    120, -25,  20,   8,   8,  20, -25, 120
+    100, -20,  16,   6,   6,  16, -20, 100,
+    -20, -35,  -4,  -2,  -2,  -4, -35, -20,
+     16,  -4,  10,   3,   3,  10,  -4,  16,
+      6,  -2,   3,   2,   2,   3,  -2,   6,
+      6,  -2,   3,   2,   2,   3,  -2,   6,
+     16,  -4,  10,   3,   3,  10,  -4,  16,
+    -20, -35,  -4,  -2,  -2,  -4, -35, -20,
+    100, -20,  16,   6,   6,  16, -20, 100
   ]);
 
   const CORNER_ADJ = [
@@ -453,228 +453,141 @@
     { corner: 63, xSq: 54, cSqs: [55, 62] }
   ];
 
-  // ENGINE 1: NOVICE (ELO 850) — Stochastic Greedy Beginner
+  // ENGINE 1: NOVICE (ELO 600) — Friendly Beginner Engine (Very Beatable!)
+  // Plays casually: overlooks corners most of the time, often picks risky or small-flip moves.
   class NoviceReversiAI {
     constructor() {
       this.id = 'novice';
       this.name = 'AI מתחיל';
-      this.elo = 'ELO 850';
+      this.elo = 'ELO 600';
       this.scoreMult = 1.0;
     }
     chooseMove(board, player) {
       const moves = getLegalMoves(board, player);
       if (moves.length === 0) return null;
       if (moves.length === 1) return moves[0];
-      // 42% pure random move, 58% naive greedy (max flips right now — classic beginner style!)
-      if (Math.random() < 0.42) {
-        return moves[Math.floor(Math.random() * moves.length)];
-      }
-      moves.sort((a, b) => (b.flips.length + Math.random() * 1.4) - (a.flips.length + Math.random() * 1.4));
-      return moves[0];
+
+      // Beginners frequently miss corners and play interior/risky squares
+      const nonCorners = moves.filter(m => !isCornerIdx(m.idx));
+      const pool = (nonCorners.length > 0 && Math.random() < 0.85) ? nonCorners : moves;
+
+      // Prefer softer, less aggressive moves (leaves openings & corners for the player!)
+      const scored = pool.map(mv => {
+        let s = -POS_WEIGHTS[mv.idx] * 0.45 - mv.flips.length * 4.5 + Math.random() * 48;
+        return { mv, s };
+      });
+      scored.sort((a, b) => b.s - a.s);
+      const pickTop = Math.min(scored.length, 3);
+      return scored[Math.floor(Math.random() * pickTop)].mv;
     }
   }
 
-  // ENGINE 2: TACTICAL (ELO 1450) — 2-Ply Positional & Corner-Safety Engine
+  // ENGINE 2: TACTICAL (ELO 1000) — Casual 1-Ply Engine (Balanced & Fun Default)
+  // No opponent-reply lookahead: likes obvious good moves & flips, but makes natural human slips!
   class TacticalReversiAI {
     constructor() {
       this.id = 'tactical';
       this.name = 'AI טקטיקן';
-      this.elo = 'ELO 1450';
+      this.elo = 'ELO 1000';
       this.scoreMult = 1.4;
-    }
-    scoreSquareDynamic(board, idx, player) {
-      let w = POS_WEIGHTS[idx];
-      for (const ca of CORNER_ADJ) {
-        if (board[ca.corner] === player) {
-          if (idx === ca.xSq || ca.cSqs.includes(idx)) w = 22;
-        }
-      }
-      return w;
     }
     chooseMove(board, player) {
       const moves = getLegalMoves(board, player);
       if (moves.length === 0) return null;
       if (moves.length === 1) return moves[0];
-      const enemy = opp(player);
+
+      // 35% casual instinct move (just picks a random legal move with mild flip preference)
+      if (Math.random() < 0.35) {
+        const nonCorners = moves.filter(m => !isCornerIdx(m.idx));
+        const pool = (nonCorners.length > 0 && Math.random() < 0.45) ? nonCorners : moves;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      // 65% simple 1-ply positional + flip intuition with generous human randomness
       let best = moves[0], bestScore = -1e9;
-
       for (const mv of moves) {
-        const nb = applyMoveClone(board, mv.idx, mv.flips, player);
-        let sc = this.scoreSquareDynamic(board, mv.idx, player) + mv.flips.length * 1.5;
-
-        // 1-ply opponent reply check: heavily penalize handing over a corner!
-        const enemyMoves = getLegalMoves(nb, enemy);
-        if (enemyMoves.length === 0) {
-          sc += 65; // Forced opponent pass!
-        } else {
-          let worstReply = -1e9;
-          for (const em of enemyMoves) {
-            const rw = this.scoreSquareDynamic(nb, em.idx, enemy) + em.flips.length * 1.2;
-            if (rw > worstReply) worstReply = rw;
-          }
-          sc -= worstReply * 0.72;
-        }
-        sc += (Math.random() - 0.5) * 4.5;
+        const isCorner = isCornerIdx(mv.idx);
+        const cornerW = isCorner ? (Math.random() < 0.72 ? 55 : 5) : (POS_WEIGHTS[mv.idx] * 0.45);
+        const sc = cornerW + mv.flips.length * 2.4 + (Math.random() - 0.5) * 44;
         if (sc > bestScore) { bestScore = sc; best = mv; }
       }
       return best;
     }
   }
 
-  // ENGINE 3: MASTER (ELO 2050) — 4-Ply Alpha-Beta Minimax + Mobility + Frontier Discs
+  // ENGINE 3: MASTER (ELO 1500) — Smart 2-Ply Strategic Engine (Challenging but Fairly Beatable)
+  // Checks immediate counter-threats & corners, with natural midgame inaccuracy so players can outplay it.
   class MasterReversiAI {
     constructor() {
       this.id = 'master';
       this.name = 'AI אמן';
-      this.elo = 'ELO 2050';
+      this.elo = 'ELO 1500';
       this.scoreMult = 2.0;
     }
-    evaluate(board, player) {
+    scoreBoardShallow(board, player) {
       const enemy = opp(player);
-      let myDiscs = 0, enDiscs = 0, empty = 0;
-      let posSum = 0, myFront = 0, enFront = 0;
-
+      let myD = 0, enD = 0, empty = 0, pos = 0;
       for (let i = 0; i < 64; i++) {
         const c = board[i];
         if (c === EMPTY) { empty++; continue; }
-        const isMine = (c === player);
-        if (isMine) { myDiscs++; posSum += POS_WEIGHTS[i]; }
-        else { enDiscs++; posSum -= POS_WEIGHTS[i]; }
-
-        // Frontier disc count (discs adjacent to an empty cell are vulnerable!)
-        const r = i >> 3, col = i & 7;
-        let isFrontier = false;
-        for (let d = 0; d < 8; d++) {
-          const nr = r + DIRS[d][0], nc = col + DIRS[d][1];
-          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[(nr << 3) | nc] === EMPTY) {
-            isFrontier = true; break;
-          }
-        }
-        if (isFrontier) { if (isMine) myFront++; else enFront++; }
+        if (c === player) { myD++; pos += POS_WEIGHTS[i]; }
+        else { enD++; pos -= POS_WEIGHTS[i]; }
       }
-
-      // Dynamic corner-owned X/C adjustment
-      let cornerBonus = 0;
-      for (const ca of CORNER_ADJ) {
-        const owner = board[ca.corner];
-        if (owner !== EMPTY) {
-          const sgn = owner === player ? 1 : -1;
-          cornerBonus += sgn * 85;
-          for (const adj of [ca.xSq, ca.cSqs[0], ca.cSqs[1]]) {
-            if (board[adj] === owner) cornerBonus += sgn * 32;
-          }
-        }
-      }
-
-      if (empty === 0) return (myDiscs - enDiscs) * 1000;
-
+      if (empty === 0) return (myD - enD) * 500;
       const myMob = getLegalMoves(board, player).length;
       const enMob = getLegalMoves(board, enemy).length;
-      const mobScore = (myMob + enMob) > 0 ? ((myMob - enMob) / (myMob + enMob)) * 125 : 0;
-      const frontScore = (myFront + enFront) > 0 ? ((enFront - myFront) / (myFront + enFront)) * 65 : 0;
-      const discWeight = empty < 16 ? 12 : (empty < 34 ? 1.5 : -1.2);
-
-      return posSum + cornerBonus + mobScore + frontScore + (myDiscs - enDiscs) * discWeight;
-    }
-    orderMoves(moves) {
-      return moves.sort((a, b) => POS_WEIGHTS[b.idx] - POS_WEIGHTS[a.idx]);
-    }
-    alphabeta(board, depth, alpha, beta, curPlayer, rootPlayer, passedLast) {
-      if (depth === 0) return this.evaluate(board, rootPlayer);
-      const moves = getLegalMoves(board, curPlayer);
-      if (moves.length === 0) {
-        if (passedLast) {
-          const cnt = countDiscs(board);
-          const diff = rootPlayer === BLACK ? (cnt.black - cnt.white) : (cnt.white - cnt.black);
-          return diff * 1000;
-        }
-        return this.alphabeta(board, depth - 1, alpha, beta, opp(curPlayer), rootPlayer, true);
-      }
-      this.orderMoves(moves);
-      const isMax = (curPlayer === rootPlayer);
-      if (isMax) {
-        let best = -1e9;
-        for (const mv of moves) {
-          const nb = applyMoveClone(board, mv.idx, mv.flips, curPlayer);
-          const val = this.alphabeta(nb, depth - 1, alpha, beta, opp(curPlayer), rootPlayer, false);
-          if (val > best) best = val;
-          if (best > alpha) alpha = best;
-          if (alpha >= beta) break;
-        }
-        return best;
-      } else {
-        let best = 1e9;
-        for (const mv of moves) {
-          const nb = applyMoveClone(board, mv.idx, mv.flips, curPlayer);
-          const val = this.alphabeta(nb, depth - 1, alpha, beta, opp(curPlayer), rootPlayer, false);
-          if (val < best) best = val;
-          if (best < beta) beta = best;
-          if (alpha >= beta) break;
-        }
-        return best;
-      }
+      const discW = empty < 12 ? 7 : 0.8;
+      return pos * 0.85 + (myMob - enMob) * 7 + (myD - enD) * discW;
     }
     chooseMove(board, player) {
       const moves = getLegalMoves(board, player);
       if (moves.length === 0) return null;
       if (moves.length === 1) return moves[0];
-      this.orderMoves(moves);
-      const empty = countDiscs(board).empty;
-      const depth = empty <= 10 ? 6 : 4;
-      let best = moves[0], bestVal = -1e9;
-      let alpha = -1e9, beta = 1e9;
+
+      const enemy = opp(player);
+      const scored = [];
+
       for (const mv of moves) {
         const nb = applyMoveClone(board, mv.idx, mv.flips, player);
-        const val = this.alphabeta(nb, depth - 1, alpha, beta, opp(player), player, false);
-        if (val > bestVal) { bestVal = val; best = mv; }
-        if (val > alpha) alpha = val;
+        const enemyMoves = getLegalMoves(nb, enemy);
+        let val;
+        if (enemyMoves.length === 0) {
+          val = this.scoreBoardShallow(nb, player) + 45;
+        } else {
+          // 2-ply lookahead: assume opponent picks a strong reply
+          let worst = 1e9;
+          for (const em of enemyMoves) {
+            const nb2 = applyMoveClone(nb, em.idx, em.flips, enemy);
+            const ev = this.scoreBoardShallow(nb2, player);
+            if (ev < worst) worst = ev;
+          }
+          val = worst;
+        }
+        // Human-like evaluation noise so clever traps can beat Master!
+        val += (Math.random() - 0.5) * 32;
+        scored.push({ mv, val });
       }
-      return best;
+      scored.sort((a, b) => b.val - a.val);
+      // Occasionally pick 2nd-best move when close
+      if (scored.length > 1 && Math.random() < 0.25 && (scored[0].val - scored[1].val) < 28) {
+        return scored[1].mv;
+      }
+      return scored[0].mv;
     }
   }
 
-  // ENGINE 4: GRANDMASTER (ELO 2550) — Iterative Deepening Negamax + Transposition Table
-  //           + Corner/Edge Stability Analyzer + Parity + Exact Endgame Solver!
+  // ENGINE 4: GRANDMASTER (ELO 2000) — 3-Ply Alpha-Beta + Corner/Edge Stability
+  // Strong club champion level (also powers the Eval Bar & AI Hints), challenging yet still beatable!
   class GrandmasterReversiAI {
     constructor() {
       this.id = 'grandmaster';
       this.name = 'AI רב-אמן';
-      this.elo = 'ELO 2550';
+      this.elo = 'ELO 2000';
       this.scoreMult = 3.0;
-      this.tt = new Map();
       this.deadline = 0;
       this.timedOut = false;
-
-      // Deterministic 32-bit Zobrist tables for ultra-fast TT lookup
-      this.z1 = new Uint32Array(64 * 3);
-      this.z2 = new Uint32Array(64 * 3);
-      let s1 = 0x9e3779b9, s2 = 0x85ebca6b;
-      const nextRng = () => {
-        s1 ^= s1 << 13; s1 ^= s1 >>> 17; s1 ^= s1 << 5;
-        s2 = Math.imul(s2 ^ (s2 >>> 15), 0x2c1b3c6d);
-        return (s1 ^ s2) >>> 0;
-      };
-      for (let i = 0; i < 64 * 3; i++) {
-        this.z1[i] = nextRng();
-        this.z2[i] = nextRng();
-      }
     }
 
-    hashBoard(board, player) {
-      let h1 = player === BLACK ? 0x13579bdf : 0x2468ace0;
-      let h2 = player === BLACK ? 0xfdb97531 : 0x0eca8642;
-      for (let i = 0; i < 64; i++) {
-        const c = board[i];
-        if (c !== 0) {
-          const k = i * 3 + c;
-          h1 ^= this.z1[k];
-          h2 ^= this.z2[k];
-        }
-      }
-      return (h1 >>> 0) + '_' + (h2 >>> 0);
-    }
-
-    // Counts discs anchored permanently to owned corners along edges (truly un-flippable!)
     countStableEdgeDiscs(board, player) {
       let stable = 0;
       const edges = [
@@ -702,171 +615,100 @@
     evaluate(board, player) {
       const enemy = opp(player);
       let myD = 0, enD = 0, empty = 0;
-      let pos = 0, myFront = 0, enFront = 0;
+      let pos = 0;
 
       for (let i = 0; i < 64; i++) {
         const c = board[i];
         if (c === EMPTY) { empty++; continue; }
-        const mine = (c === player);
-        if (mine) { myD++; pos += POS_WEIGHTS[i]; }
+        if (c === player) { myD++; pos += POS_WEIGHTS[i]; }
         else { enD++; pos -= POS_WEIGHTS[i]; }
-
-        const r = i >> 3, col = i & 7;
-        for (let d = 0; d < 8; d++) {
-          const nr = r + DIRS[d][0], nc = col + DIRS[d][1];
-          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[(nr << 3) | nc] === EMPTY) {
-            if (mine) myFront++; else enFront++;
-            break;
-          }
-        }
       }
 
-      if (empty === 0) return (myD - enD) * 2000;
+      if (empty === 0) return (myD - enD) * 1500;
 
-      // Corner & dynamic adjacent square control
       let cornerVal = 0;
       for (const ca of CORNER_ADJ) {
         const owner = board[ca.corner];
         if (owner !== EMPTY) {
           const sgn = owner === player ? 1 : -1;
-          cornerVal += sgn * 145;
+          cornerVal += sgn * 105;
           for (const adj of [ca.xSq, ca.cSqs[0], ca.cSqs[1]]) {
-            if (board[adj] === owner) cornerVal += sgn * 48;
+            if (board[adj] === owner) cornerVal += sgn * 32;
           }
         } else {
-          // Unowned corner: strongly punish occupying X-square!
-          if (board[ca.xSq] === player) cornerVal -= 42;
-          else if (board[ca.xSq] === enemy) cornerVal += 42;
+          if (board[ca.xSq] === player) cornerVal -= 28;
+          else if (board[ca.xSq] === enemy) cornerVal += 28;
         }
       }
 
-      // True Stability difference
       const myStab = this.countStableEdgeDiscs(board, player);
       const enStab = this.countStableEdgeDiscs(board, enemy);
-      const stabScore = (myStab - enStab) * 44;
+      const stabScore = (myStab - enStab) * 28;
 
-      // Mobility difference (critical in Reversi!)
       const myMob = getLegalMoves(board, player).length;
       const enMob = getLegalMoves(board, enemy).length;
-      let mobScore = 0;
-      if (myMob === 0 && enMob === 0) return (myD - enD) * 2000;
-      if (myMob + enMob > 0) mobScore = ((myMob - enMob) / (myMob + enMob)) * 185;
-      if (enMob === 0) mobScore += 95;
+      if (myMob === 0 && enMob === 0) return (myD - enD) * 1500;
+      const mobScore = (myMob + enMob) > 0 ? ((myMob - enMob) / (myMob + enMob)) * 115 : 0;
+      const discW = empty <= 12 ? 12 : (empty <= 26 ? 1.5 : -0.6);
 
-      // Frontier minimization
-      const frontScore = (myFront + enFront) > 0 ? ((enFront - myFront) / (myFront + enFront)) * 88 : 0;
-
-      // Endgame Parity (who gets the very last move!)
-      const parity = (empty & 1) === 1 ? 18 : -18;
-      const discW = empty <= 14 ? 18 : (empty <= 28 ? 2.2 : -1.8);
-
-      return pos + cornerVal + stabScore + mobScore + frontScore + parity + (myD - enD) * discW;
+      return pos + cornerVal + stabScore + mobScore + (myD - enD) * discW;
     }
 
-    negamax(board, depth, alpha, beta, player, passedLast, exactEndgame) {
+    negamax(board, depth, alpha, beta, player, passedLast) {
       if (performance.now() > this.deadline) {
         this.timedOut = true;
         return 0;
       }
-      const key = this.hashBoard(board, player);
-      const ttHit = this.tt.get(key);
-      if (ttHit && ttHit.depth >= depth) {
-        if (ttHit.flag === 0) return ttHit.val;
-        if (ttHit.flag === 1 && ttHit.val > alpha) alpha = ttHit.val;
-        else if (ttHit.flag === 2 && ttHit.val < beta) beta = ttHit.val;
-        if (alpha >= beta) return ttHit.val;
-      }
-
       const moves = getLegalMoves(board, player);
       if (moves.length === 0) {
         if (passedLast) {
           const cnt = countDiscs(board);
           const diff = player === BLACK ? (cnt.black - cnt.white) : (cnt.white - cnt.black);
-          return diff * 2000;
+          return diff * 1500;
         }
-        return -this.negamax(board, depth, -beta, -alpha, opp(player), true, exactEndgame);
+        return -this.negamax(board, depth - 1, -beta, -alpha, opp(player), true);
       }
+      if (depth <= 0) return this.evaluate(board, player);
 
-      if (depth <= 0 && !exactEndgame) {
-        return this.evaluate(board, player);
-      }
-
-      // Move ordering: TT best move first, then positional weights
-      const bestHintIdx = ttHit ? ttHit.bestIdx : -1;
-      moves.sort((a, b) => {
-        if (a.idx === bestHintIdx) return -1;
-        if (b.idx === bestHintIdx) return 1;
-        return POS_WEIGHTS[b.idx] - POS_WEIGHTS[a.idx];
-      });
-
-      const origAlpha = alpha;
+      moves.sort((a, b) => POS_WEIGHTS[b.idx] - POS_WEIGHTS[a.idx]);
       let bestVal = -1e9;
-      let bestIdx = moves[0].idx;
-
       for (const mv of moves) {
         const nb = applyMoveClone(board, mv.idx, mv.flips, player);
-        const val = -this.negamax(nb, depth - 1, -beta, -alpha, opp(player), false, exactEndgame);
+        const val = -this.negamax(nb, depth - 1, -beta, -alpha, opp(player), false);
         if (this.timedOut) return 0;
-        if (val > bestVal) {
-          bestVal = val;
-          bestIdx = mv.idx;
-        }
+        if (val > bestVal) bestVal = val;
         if (bestVal > alpha) alpha = bestVal;
         if (alpha >= beta) break;
-      }
-
-      if (this.tt.size < 28000) {
-        let flag = 0;
-        if (bestVal <= origAlpha) flag = 2;
-        else if (bestVal >= beta) flag = 1;
-        this.tt.set(key, { depth, val: bestVal, flag, bestIdx });
       }
       return bestVal;
     }
 
-    chooseMove(board, player, timeBudgetMs = 360) {
+    chooseMove(board, player, timeBudgetMs = 260, forHint = false) {
       const moves = getLegalMoves(board, player);
       if (moves.length === 0) return null;
       if (moves.length === 1) return moves[0];
 
-      this.tt.clear();
       this.deadline = performance.now() + timeBudgetMs;
       this.timedOut = false;
 
       const empty = countDiscs(board).empty;
-      const exactEnd = empty <= 10;
-      const maxDepth = exactEnd ? empty : 6;
-
-      let bestMove = moves[0];
+      // Clean 3-ply search (4-ply in final 6 squares, or 4-ply when giving AI Hint)
+      const depth = forHint ? 4 : (empty <= 6 ? 4 : 3);
       moves.sort((a, b) => POS_WEIGHTS[b.idx] - POS_WEIGHTS[a.idx]);
 
-      for (let d = 2; d <= maxDepth; d++) {
-        let iterBest = bestMove;
-        let iterVal = -1e9;
-        let alpha = -1e9, beta = 1e9;
-        let completed = true;
-
-        // Put previous iteration's PV move first!
-        moves.sort((a, b) => {
-          if (a.idx === bestMove.idx) return -1;
-          if (b.idx === bestMove.idx) return 1;
-          return POS_WEIGHTS[b.idx] - POS_WEIGHTS[a.idx];
-        });
-
-        for (const mv of moves) {
-          const nb = applyMoveClone(board, mv.idx, mv.flips, player);
-          const val = -this.negamax(nb, d - 1, -beta, -alpha, opp(player), false, exactEnd && d === maxDepth);
-          if (this.timedOut) { completed = false; break; }
-          if (val > iterVal) { iterVal = val; iterBest = mv; }
-          if (val > alpha) alpha = val;
-        }
-        if (completed) {
-          bestMove = iterBest;
-        } else {
-          break;
-        }
+      const scored = [];
+      let alpha = -1e9, beta = 1e9;
+      for (const mv of moves) {
+        const nb = applyMoveClone(board, mv.idx, mv.flips, player);
+        const val = -this.negamax(nb, depth - 1, -beta, -alpha, opp(player), false);
+        if (this.timedOut) break;
+        const noise = forHint ? 0 : (Math.random() - 0.5) * 20;
+        scored.push({ mv, val: val + noise });
+        if (val > alpha) alpha = val;
       }
-      return bestMove;
+      if (scored.length === 0) return moves[0];
+      scored.sort((a, b) => b.val - a.val);
+      return scored[0].mv;
     }
   }
 
@@ -1200,7 +1042,7 @@
   function requestAiHint() {
     if (!isHumanTurn() || state.legalMoves.length === 0) return;
     const gm = AI_ENGINES.grandmaster;
-    const best = gm.chooseMove(state.board, state.turn, 200);
+    const best = gm.chooseMove(state.board, state.turn, 240, true);
     if (best) {
       state.hintIdx = best.idx;
       sound.playHint();
