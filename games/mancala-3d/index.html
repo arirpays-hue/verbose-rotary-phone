@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090c14" />
+  <title>מנקלה 3D מלכותי — Royal Mancala 3D</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. Royal Chess-Style Top Bar -->
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <div class="brand-title">👑 מנקלה 3D מלכותי</div>
+        <div class="brand-sub" id="topSub">מול AI טקטיקן (ELO 1450) • אגוז מלכותי</div>
+      </div>
+      <div class="top-actions">
+        <button id="btnView3d" class="pill-btn gold-outline active" title="החלף מבט 3D / 2D">📐 3D</button>
+        <button id="btnTheme" class="pill-btn icon" title="החלף עץ">🎨</button>
+        <button id="btnSound" class="pill-btn icon" title="סאונד">🔊</button>
+        <button id="btnMenu" class="pill-btn icon gold-outline" title="תפריט והגדרות">⚙️</button>
+      </div>
+    </header>
+
+    <!-- 2. Top Opponent Card (AI / Player 2) -->
+    <section class="player-card" id="topPlayerCard">
+      <div class="player-info">
+        <div class="gem-avatar">
+          <img src="sprites/gem_0.png" alt="יריב" />
+        </div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span class="player-name" id="topPlayerName">AI טקטיקן</span>
+            <span class="elo-badge" id="topEloBadge">ELO 1450</span>
+          </div>
+          <div class="player-status" id="topPlayerStatus">טור שמאלי • ממתין לתורו</div>
+        </div>
+      </div>
+      <div class="score-cluster">
+        <span class="delta-pill" id="topDelta">+0</span>
+        <span class="store-count" id="topScore">0</span>
+      </div>
+    </section>
+
+    <!-- 3. Chess-Engine Live Advantage Evaluation Bar -->
+    <div class="eval-wrap">
+      <div class="eval-bar" dir="ltr">
+        <div class="eval-p1-fill" id="evalP1Fill"></div>
+      </div>
+      <span class="eval-label" id="evalLabel">שוויון 50%</span>
+    </div>
+
+    <!-- 4. 3D Carved Timber Mancala Canvas Stage -->
+    <main class="board-stage" id="boardStage">
+      <canvas id="boardCanvas"></canvas>
+      <div class="stage-toast" id="stageToast">תור נוסף! ✨</div>
+    </main>
+
+    <!-- 5. Bottom Player Card (You / Player 1) -->
+    <section class="player-card active-turn" id="botPlayerCard">
+      <div class="player-info">
+        <div class="gem-avatar">
+          <img src="sprites/gem_3.png" alt="אתה" />
+        </div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span class="player-name" id="botPlayerName">אתה (ימין)</span>
+            <span class="elo-badge" id="botTurnBadge">תורך</span>
+          </div>
+          <div class="player-status" id="botPlayerStatus">בחר גומה מהטור הימני לחלוקה</div>
+        </div>
+      </div>
+      <div class="score-cluster">
+        <span class="delta-pill" id="botDelta">+0</span>
+        <span class="store-count gold" id="botScore">0</span>
+      </div>
+    </section>
+
+    <!-- 6. Algebraic Move History Ribbon -->
+    <div class="history-ribbon" id="historyRibbon">
+      <span class="hist-chip">תחילת משחק • 4 אבנים לגומה</span>
+    </div>
+
+    <!-- 7. Chess-Style Bottom Action Dock -->
+    <nav class="bottom-dock">
+      <button id="btnUndo" class="dock-btn" disabled>
+        <span class="ico">↩️</span>
+        <span class="lbl">בטל מהלך</span>
+      </button>
+      <button id="btnHint" class="dock-btn">
+        <span class="ico">💡</span>
+        <span class="lbl">רמז AI</span>
+      </button>
+      <button id="btnCountsToggle" class="dock-btn active">
+        <span class="ico">🔢</span>
+        <span class="lbl">מספרים</span>
+      </button>
+      <button id="btnRestart" class="dock-btn">
+        <span class="ico">🔄</span>
+        <span class="lbl">משחק חדש</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Royal Setup / Settings Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">👑 מנקלה 3D מלכותי</div>
+        <button id="btnCloseSetup" class="pill-btn icon">✕</button>
+      </div>
+      <div class="modal-desc">
+        לוח עץ מגולף בתלת-ממד עם אבני קריסטל מרונדרות, פיזיקת קשתות זריעה, צלילי עץ ואבן אמיתיים ו-4 מנועי AI נפרדים.
+      </div>
+
+      <div class="sec-lbl">מצב משחק</div>
+      <div class="grid-2" id="modeChoices">
+        <button class="choice-card selected" data-mode="ai">
+          <span class="ico">🤖</span>
+          <span class="ttl">מול מנוע AI</span>
+          <span class="sub">4 מנועים נפרדים</span>
+        </button>
+        <button class="choice-card" data-mode="pvp">
+          <span class="ico">👥</span>
+          <span class="ttl">2 שחקנים</span>
+          <span class="sub">על אותו מכשיר</span>
+        </button>
+      </div>
+
+      <div id="aiConfigWrap">
+        <div class="sec-lbl">מנוע בינה מלאכותית (מנוע ייעודי לכל רמה)</div>
+        <div class="grid-2" id="diffChoices">
+          <button class="choice-card" data-diff="novice">
+            <span class="ico">🌱</span>
+            <span class="ttl">קל • מתחיל</span>
+            <span class="sub">מנוע קליל • ELO 850</span>
+          </button>
+          <button class="choice-card selected" data-diff="tactical">
+            <span class="ico">⚔️</span>
+            <span class="ttl">בינוני • טקטיקן</span>
+            <span class="sub">תורים ולכידות • ELO 1450</span>
+          </button>
+          <button class="choice-card" data-diff="master">
+            <span class="ico">👑</span>
+            <span class="ttl">קשה • אמן</span>
+            <span class="sub">Alpha-Beta 6 + שרשראות • 2050</span>
+          </button>
+          <button class="choice-card" data-diff="grandmaster">
+            <span class="ico">🔥</span>
+            <span class="ttl">מאסטר • רב-אמן</span>
+            <span class="sub">עומק דינמי + Zobrist • 2550</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sec-lbl">מספר אבנים התחלתי לגומה</div>
+      <div class="grid-3" id="seedsChoices">
+        <button class="choice-card selected" data-seeds="4">
+          <span class="ico">💎</span>
+          <span class="ttl">4 קלאסי</span>
+          <span class="sub">48 אבנים</span>
+        </button>
+        <button class="choice-card" data-seeds="5">
+          <span class="ico">💠</span>
+          <span class="ttl">5 מתקדם</span>
+          <span class="sub">60 אבנים</span>
+        </button>
+        <button class="choice-card" data-seeds="6">
+          <span class="ico">👑</span>
+          <span class="ttl">6 טורניר</span>
+          <span class="sub">72 אבנים</span>
+        </button>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-text">
+          <strong>⚡ מצב מפולת (Avalanche)</strong>
+          <small>נחיתה בגומה לא-ריקה אוספת אותה וממשיכה בשרשרת</small>
+        </div>
+        <button id="btnToggleAvalanche" class="pill-btn">כבוי</button>
+      </div>
+
+      <div class="sec-lbl">ערכת עץ ללוח 3D</div>
+      <div class="grid-3" id="themeChoices">
+        <button class="choice-card selected" data-theme="walnut">
+          <span class="ico">🟤</span>
+          <span class="ttl">אגוז מלכותי</span>
+          <span class="sub">קלאסי וזהב</span>
+        </button>
+        <button class="choice-card" data-theme="ebony">
+          <span class="ico">⚫</span>
+          <span class="ttl">אבוני וזהב</span>
+          <span class="sub">יוקרתי כהה</span>
+        </button>
+        <button class="choice-card" data-theme="oak">
+          <span class="ico">🪵</span>
+          <span class="ttl">אלון טבעי</span>
+          <span class="sub">בהיר וחמים</span>
+        </button>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-val" id="statWins">0</div>
+          <div class="stat-lbl">ניצחונות</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statStreak">0</div>
+          <div class="stat-lbl">רצף שיא</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statBestStore">0</div>
+          <div class="stat-lbl">שיא אבנים בקופה</div>
+        </div>
+      </div>
+
+      <button id="btnPlayNow" class="cta-gold">🚀 התחל משחק חדש</button>
+    </div>
+  </div>
+
+  <!-- Game Over Royal Modal -->
+  <div class="modal-backdrop hidden" id="endModal">
+    <div class="modal-card">
+      <div class="result-hero">
+        <div class="result-crown" id="endCrown">🏆</div>
+        <div class="result-title" id="endTitle">ניצחון מלכותי!</div>
+        <div class="modal-desc" id="endSub">אספת יותר אבנים בקופה שלך!</div>
+      </div>
+
+      <div class="result-score-big">
+        <div class="res-side">
+          <img src="sprites/gem_3.png" alt="אתה" />
+          <div class="res-num" id="endP1Num">28</div>
+          <div class="res-lbl" id="endP1Lbl">אתה</div>
+        </div>
+        <div style="font-size:24px;font-weight:900;color:var(--gold)">:</div>
+        <div class="res-side">
+          <img src="sprites/gem_0.png" alt="יריב" />
+          <div class="res-num" id="endP2Num">20</div>
+          <div class="res-lbl" id="endP2Lbl">AI</div>
+        </div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-val" id="endExtraTurns">0</div>
+          <div class="stat-lbl">תורות נוספים</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="endCaptured">0</div>
+          <div class="stat-lbl">אבנים שלכדת</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="endMoves">0</div>
+          <div class="stat-lbl">סה״כ מהלכים</div>
+        </div>
+      </div>
+
+      <button id="btnRematch" class="cta-gold">🔄 משחק חוזר</button>
+      <button id="btnEndMenu" class="cta-secondary">⚙️ שנה רמת קושי / חוקים</button>
+    </div>
+  </div>
+
+  <script src="mancala3d.js?v=1.0.0"></script>
+</body>
+</html>

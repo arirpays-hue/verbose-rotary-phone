@@ -1,0 +1,58 @@
+{
+  "sow": {
+    "local": "sounds/sow.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.78
+  },
+  "store": {
+    "local": "sounds/store.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/woodblock_hit.ogg"
+    ],
+    "maxDur": 0.24,
+    "gain": 0.92
+  },
+  "pickup": {
+    "local": "sounds/pickup.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/impacts/stone_drop.ogg"
+    ],
+    "maxDur": 0.28,
+    "gain": 0.74
+  },
+  "capture": {
+    "local": "sounds/capture.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/xylophone_tip_toe_scale_up.ogg"
+    ],
+    "maxDur": 0.75,
+    "gain": 0.85
+  },
+  "extra_turn": {
+    "local": "sounds/extra_turn.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.22,
+    "gain": 0.85
+  },
+  "undo": {
+    "local": "sounds/undo.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/office/button_push.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.62
+  },
+  "cheer": {
+    "local": "sounds/cheer.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 2.3,
+    "gain": 0.56
+  }
+}
