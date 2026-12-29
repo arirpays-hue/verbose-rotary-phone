@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-29T13:08:17Z",
+  "updatedAt": "2026-12-29T13:16:37Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -9,7 +9,7 @@
       "description": "פינג-פונג תלת-ממדי אמיתי בחדר שלם עם כדור שמקפץ על השולחן להגשה, ספרייטים 3D, רעשי פינג-פונג אמיתיים בסטריאו (אונליין ואופליין) ו-3 מנועי AI.",
       "descriptionEn": "True 3D indoor table tennis with table-bouncing serve, multi-angle 3D sprites, real stereo SFX (online & offline) & 3 AI engines.",
       "category": "ספורט",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "sizeMb": 0.4,
       "orientation": "portrait",
       "coverUrl": "games/neon-pong-3d/cover.png",
