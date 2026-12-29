@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-29T20:19:55Z",
+  "updatedAt": "2026-12-29T22:13:37Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -66,11 +66,11 @@
       "id": "goalkeeper-3d",
       "title": "עצירת גולים 3D",
       "titleEn": "OmniBeat Keeper Pro 3D",
-      "description": "שוער פנדלים 3D עם שחקן אמיתי ב-64 פריימי אנימציה פוטו-ריאליסטיים (ריצה, הטעיות, בעיטות בננה/טריבלה וחגיגות), כפפות לטקס ממותגות בסמל OmniBeat, אצטדיון עם 6 שלטי LED של מותגים, צלילי כדורגל אמיתיים ו-4 מנועי AI.",
+      "description": "שוער פנדלים בתלת-ממד עם כפפות וכדור מרונדרים, שלטי LED של OmniBeat (Every Sound. One Place.) במגרש, פיזיקת בננה ורשת דינמית, צלילי כדורגל אמיתיים ו-4 מנועי חלוץ AI נפרדים.",
       "descriptionEn": "3D Penalty Goalkeeper with PBR gloves & spinning ball sprites, OmniBeat LED perimeter stadium boards, Magnus curve physics, streamed real football SFX & 4 dedicated Striker AI engines.",
       "category": "ספורט",
-      "version": "1.3.0",
-      "sizeMb": 3.11,
+      "version": "1.0.0",
+      "sizeMb": 0.46,
       "orientation": "portrait",
       "coverUrl": "games/goalkeeper-3d/cover.png",
       "playUrl": "games/goalkeeper-3d/index.html",
@@ -78,18 +78,33 @@
       "featured": true
     },
     {
-      "id": "sling-puck-3d",
-      "title": "סלינג פאק 3D מלכותי",
-      "titleEn": "Royal Sling Puck 3D",
-      "description": "משחק דיסקיות הקפיץ (Fast Sling Puck) בתלת-ממד עם דיסקיות עץ מרונדרות, 3 שולחנות עץ, גומיות נמתחות ורועדות, חריץ גשר תלת-ממדי, צלילי עץ וגומי אמיתיים, מולטי-טאץ׳ ל-2 שחקנים ו-4 מנועי AI נפרדים.",
-      "descriptionEn": "3D Fast Sling Puck tabletop game with PBR turned-wood pucks, 3 wood board themes, elastic bands, 3D bridge gate occlusion, streamed wood/rubber SFX, 2-player multitouch & 4 dedicated AI engines.",
-      "category": "לוח 3D",
+      "id": "bowling-3d",
+      "title": "באולינג 3D מלכותי",
+      "titleEn": "OmniBeat Bowling Pro 3D",
+      "description": "באולינג תלת-ממדי עם פינים וכדורים מרונדרים ב-PBR, פיזיקת 10 פינים וסיבוב הוק, שלט OmniBeat Lanes, ניקוד רשמי ל-10 פריימים, צלילים מוזרמים ואופליין, 4 מנועי AI נפרדים ו-2 שחקנים.",
+      "descriptionEn": "3D PBR Bowling Alley with 10-pin multi-body physics, hook spin curve, official 10-frame scoring, OmniBeat Lanes marquee, streamed & offline SFX, 4 dedicated AI engines & 2-Player.",
+      "category": "ספורט",
       "version": "1.0.0",
-      "sizeMb": 0.52,
+      "sizeMb": 0.2,
       "orientation": "portrait",
-      "coverUrl": "games/sling-puck-3d/cover.png",
-      "playUrl": "games/sling-puck-3d/index.html",
-      "offlineZipUrl": "games/sling-puck-3d/bundle.zip",
+      "coverUrl": "games/bowling-3d/cover.png",
+      "playUrl": "games/bowling-3d/index.html",
+      "offlineZipUrl": "games/bowling-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "racing-3d",
+      "title": "מירוץ GT 3D",
+      "titleEn": "OmniBeat Apex GP 3D",
+      "description": "מירוץ 3D מהיר עם פניות חדות וגבעות, ספרייטים מרונדרים של מכוניות על, שלטי OmniBeat GP, סליפסטרים לטעינת ניטרו, 3 מסלולים, צלילי מנוע ומירוץ אמיתיים ו-4 מנועי AI נפרדים.",
+      "descriptionEn": "High-speed 3D GT Racing with curved hilly circuits, PBR supercar sprites, OmniBeat GP billboards, slipstream nitro boost, 3 tracks, streamed & offline SFX & 4 dedicated Racing AI engines.",
+      "category": "מירוץ",
+      "version": "1.0.0",
+      "sizeMb": 0.13,
+      "orientation": "portrait",
+      "coverUrl": "games/racing-3d/cover.png",
+      "playUrl": "games/racing-3d/index.html",
+      "offlineZipUrl": "games/racing-3d/bundle.zip",
       "featured": true
     }
   ]
