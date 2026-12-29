@@ -50,11 +50,7 @@
     btnCam: document.getElementById('btnCam'),
     btnBallColor: document.getElementById('btnBallColor'),
     btnSound: document.getElementById('btnSound'),
-    btnCatch: document.getElementById('btnCatch'),
     btnExtraBall: document.getElementById('btnExtraBall'),
-    throwPad: document.getElementById('throwPad'),
-    throwText: document.getElementById('throwText'),
-    throwSub: document.getElementById('throwSub'),
     depthRail: document.getElementById('depthRail'),
     depthKnob: document.getElementById('depthKnob'),
     depthMeter: document.getElementById('depthMeter'),
@@ -866,6 +862,7 @@
       totalBounces: 0,
       crossedNet: false,
       trail: [],
+      floorRestTime: 0,
       alive: true
     };
   }
@@ -918,10 +915,7 @@
     dom.teleSpeed.textContent = Math.round(game.lastSpeedKmh) + ' קמ"ש';
     dom.teleSpin.textContent = 'ספין: ' + game.lastSpinText;
 
-    const mainB = game.balls[0];
-    const isReadyBounce = mainB && (mainB.held || mainB.serveBouncing);
-    dom.throwPad.classList.toggle('pulse', isReadyBounce || game.phase === 'serve_ready');
-    dom.throwText.textContent = isReadyBounce ? 'זרוק / הגש' : 'הקפץ שוב';
+
   }
 
   function spawnTargets(count = 3) {
@@ -985,7 +979,7 @@
       const b = makeBall(false);
       startTableBounceBall(b, 0);
       game.balls = [b];
-      showBanner('🏠 חדר 3D חופשי!', 'הכדור מקפץ על השולחן — חבוט בו, הקפץ או החזק "זרוק" לזריקה חופשית!', 2.6);
+      showBanner('🏠 חדר 3D חופשי!', 'הכדור מקפץ על השולחן — חבוט בו או הקפץ אותו בכל החדר!', 2.4);
     } else {
       game.phase = 'freeroom';
       const b = makeBall(false);
@@ -1213,7 +1207,7 @@
       startTableBounceBall(b, 0);
       game.balls = [b];
       game.juggleCount = 0;
-      showBanner('הכדור חזר לשולחן! 🏓', 'חבוט בו או החזק "זרוק" לזריקה חופשית', 1.1);
+      showBanner('הכדור חזר לשולחן! 🏓', 'חבוט בו עם המטקה!', 1.1);
       updateHud();
     }
   }
@@ -1473,7 +1467,7 @@
             if (game.phase === 'serve_tossed') {
               // Missed serve toss — reset cleanly so player can toss again!
               prepareServe('player');
-              showBanner('פספסת את ההגשה', 'נסה שוב — לחץ "זרוק" והחבט באוויר!', 1.2);
+              showBanner('פספסת את ההגשה', 'הכדור חזר לקפוץ על השולחן — חבוט בו!', 1.2);
             } else if (game.phase === 'rally') {
               if (b.lastHitter === 'player') {
                 if (b.aiSideBounces >= 1) awardPoint('player', 'הנחתה מנצחת! 💥');
@@ -1578,6 +1572,17 @@
         if (b.trail.length > 16) b.trail.shift();
       } else if (b.trail.length > 0) {
         b.trail.shift();
+      }
+
+      // In Free Room / Targets, automatically pop ball back onto the table if it settles on the floor
+      if (game.mode !== 'match' && !b.serveBouncing && b.y <= PHYS.ballR + 0.03 && speed < 0.75) {
+        b.floorRestTime = (b.floorRestTime || 0) + dt;
+        if (b.floorRestTime >= 1.25) {
+          b.floorRestTime = 0;
+          startTableBounceBall(b, clamp(game.player.x * 0.45, -TABLE.halfW + 0.18, TABLE.halfW - 0.18));
+        }
+      } else {
+        b.floorRestTime = 0;
       }
     }
 
@@ -2404,70 +2409,7 @@
     if (e.pointerId === depthPtrId) depthPtrId = null;
   });
 
-  // Bottom-Right 3D Toss / Free Throw Pad (Tap = Toss up, Hold+Drag = Aimed 3D Room Throw!)
-  dom.throwPad.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    sound.unlock();
-    if (game.paused) return;
-    const a = game.throwAim;
-    a.active = true;
-    a.pointerId = e.pointerId;
-    a.startX = e.clientX;
-    a.startY = e.clientY;
-    a.curX = e.clientX;
-    a.curY = e.clientY;
-    a.startTime = performance.now();
-    dom.throwPad.setPointerCapture(e.pointerId);
-    dom.throwPad.classList.add('aiming');
 
-    // Show aimed throw preview immediately without gluing ball to paddle unless dragging!
-    if (game.mode !== 'match' || game.phase === 'serve_ready') {
-      if (!game.balls[0]) {
-        const nb = makeBall(false);
-        startTableBounceBall(nb, 0);
-        game.balls.push(nb);
-      }
-      updateThrowPreview();
-    }
-  });
-
-  dom.throwPad.addEventListener('pointermove', (e) => {
-    const a = game.throwAim;
-    if (!a.active || e.pointerId !== a.pointerId) return;
-    e.stopPropagation();
-    a.curX = e.clientX;
-    a.curY = e.clientY;
-    updateThrowPreview();
-  });
-
-  function finishThrowGesture(e) {
-    const a = game.throwAim;
-    if (!a.active || e.pointerId !== a.pointerId) return;
-    e.stopPropagation();
-    const dx = a.curX - a.startX;
-    const dy = a.curY - a.startY;
-    const heldMs = performance.now() - a.startTime;
-    const moved = Math.hypot(dx, dy);
-
-    a.active = false;
-    a.pointerId = null;
-    a.previewPts = [];
-    dom.throwPad.classList.remove('aiming');
-
-    if (moved < 18 && heldMs < 260) {
-      // Quick tap -> Classic 3D vertical Serve Toss into the air!
-      performServeToss();
-    } else {
-      // Hold & Drag -> Free 3D aimed throw flying across the room!
-      if (game.mode === 'match' && game.phase !== 'serve_ready') {
-        performServeToss();
-      } else {
-        launchAimedThrow(dx, dy);
-      }
-    }
-  }
-  dom.throwPad.addEventListener('pointerup', finishThrowGesture);
-  dom.throwPad.addEventListener('pointercancel', finishThrowGesture);
 
   // Keyboard Controls (WASD / Arrows = walk paddle around 3D room, Space = toss, R = catch)
   const keys = {};
@@ -2559,11 +2501,6 @@
   dom.btnSound.addEventListener('click', () => {
     sound.muted = !sound.muted;
     dom.btnSound.textContent = sound.muted ? '🔇' : '🔊';
-  });
-
-  dom.btnCatch.addEventListener('click', (e) => {
-    e.stopPropagation();
-    catchOrResetBall();
   });
 
   dom.btnExtraBall.addEventListener('click', (e) => {

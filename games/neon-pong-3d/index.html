@@ -50,7 +50,7 @@
   <!-- Center Action / Point Banner -->
   <div class="center-banner" id="centerBanner">
     <div class="banner-title" id="bannerTitle">הגש את הכדור!</div>
-    <div class="banner-sub" id="bannerSub">לחץ על "זרוק" והחבט בכדור באוויר</div>
+    <div class="banner-sub" id="bannerSub">הכדור מקפץ על השולחן — חבוט בו עם המטקה ליריב</div>
   </div>
 
   <!-- Left 3D Room Depth / Walk Rail -->
@@ -65,17 +65,11 @@
     <span class="depth-label" id="depthMeter">-1.6m</span>
   </div>
 
-  <!-- Bottom-Right 3D Toss / Free Throw Pad -->
+  <!-- Bottom-Right Free Room Extra Ball Button (Hidden in Match/Targets) -->
   <div class="action-cluster">
     <div class="mini-actions">
       <button id="btnExtraBall" class="glass-pill" style="display:none;">➕ כדור נוסף</button>
-      <button id="btnCatch" class="glass-pill">✋ תפוס כדור</button>
     </div>
-    <button id="throwPad" class="throw-pad pulse" aria-label="זרוק או הגש כדור">
-      <span class="throw-icon">🏓</span>
-      <span class="throw-text" id="throwText">זרוק / הגש</span>
-      <span class="throw-sub" id="throwSub">החזק לכיוון</span>
-    </button>
   </div>
 
   <!-- Start / Pause / Settings Modal -->
@@ -141,7 +135,7 @@
         <b>איך שולטים ב-3D:</b><br/>
         • <b>גרירה על המסך / עכבר:</b> הזזת המטקה בכל רחבי החדר (ימינה, שמאלה, למעלה ולמטה) וחבטה עם ספין.<br/>
         • <b>פס עומק Z משמאל (או W/S וגלגלת):</b> תנועה קדימה עד הרשת ואחורה לקיר החדר.<br/>
-        • <b>כפתור "זרוק / הגש" (או רווח):</b> לחיצה קצרה מקפיצה להגשה באוויר; <b>החזקה וגרירה</b> זורקת את הכדור לכל כיוון בחדר עם קשת 3D!
+        • <b>הגשה אוטומטית על השולחן:</b> הכדור מקפץ על השולחן עד שתחבוט בו עם המטקה אל היריב (ובחדר חופשי חוזר אוטומטית לשולחן כשהוא נעצר).
       </div>
 
       <button id="btnStartPlay" class="primary-cta">🚀 התחל לשחק עכשיו</button>
