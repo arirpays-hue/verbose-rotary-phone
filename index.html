@@ -1,259 +1,199 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080b13" />
-  <title>הוקי אוויר 3D מלכותי — Royal Air Hockey 3D</title>
-  <link rel="stylesheet" href="style.css?v=1.1.0" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>OmniBeat Games — שרת המשחקים</title>
+<style>
+  :root {
+    --bg: #070a12; --card: #111624; --border: rgba(255,255,255,0.09);
+    --accent: #38e8ff; --accent2: #8b5cf6; --text: #f8fafc; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, sans-serif; min-height: 100vh; }
+  header {
+    position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px);
+    background: rgba(7, 10, 18, 0.85); border-bottom: 1px solid var(--border);
+    padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 900; font-size: 18px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #050a14;
+  }
+  .brand h1 { font-size: 19px; font-weight: 900; }
+  .brand small { display: block; color: var(--accent); font-size: 11px; font-weight: 600; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 9px 15px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+  }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #040914; border: none; }
+  .btn:hover { transform: translateY(-1px); opacity: 0.94; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 18px 60px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; align-items: center; }
+  input[type=search] {
+    flex: 1; min-width: 220px; background: var(--card); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 16px; border-radius: 14px; font-size: 14px; outline: none;
+  }
+  input[type=search]:focus { border-color: var(--accent); }
+  .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .chip {
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); color: #04101d; border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+    display: flex; flex-direction: column; transition: transform 0.16s, border-color 0.16s;
+  }
+  .card:hover { transform: translateY(-3px); border-color: rgba(56,232,255,0.45); }
+  .cover { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: linear-gradient(135deg,#181f38,#0f172a); display: block; }
+  .body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; font-weight: 700; }
+  .tag { background: rgba(56,232,255,0.14); color: var(--accent); padding: 3px 8px; border-radius: 6px; }
+  .tag.dim { background: rgba(255,255,255,0.07); color: var(--muted); }
+  .title { font-size: 16px; font-weight: 800; }
+  .desc { font-size: 12.5px; color: var(--muted); line-height: 1.45; flex: 1; }
+  .card-foot { display: flex; gap: 8px; padding-top: 6px; }
+  .card-foot .btn { flex: 1; justify-content: center; padding: 9px 10px; font-size: 12.5px; }
+  #playerModal {
+    position: fixed; inset: 0; background: #000; z-index: 100; display: none; flex-direction: column;
+  }
+  #playerModal.open { display: flex; }
+  .pbar {
+    display: flex; justify-content: space-between; align-items: center; padding: 10px 16px;
+    background: #0d1220; border-bottom: 1px solid var(--border);
+  }
+  iframe { flex: 1; border: 0; width: 100%; background: #000; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 15px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #141d31; border: 1px solid var(--accent); color: #fff; padding: 10px 18px;
+    border-radius: 12px; font-size: 13px; font-weight: 700; display: none; z-index: 200;
+  }
+</style>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- 1. Chess-Style Royal Top Header -->
-    <header class="top-bar">
-      <div class="brand-wrap">
-        <div class="brand-title">🏒 הוקי אוויר 3D מלכותי</div>
-        <div class="brand-sub" id="topSub">מול AI טקטיקן (ELO 1450) • עד 7 שערים</div>
-      </div>
-      <div class="top-actions">
-        <button id="btnView3d" class="pill-btn gold-outline active" title="החלף מבט 3D / 2D">📐 3D</button>
-        <button id="btnTheme" class="pill-btn icon" title="החלף זירה">🎨</button>
-        <button id="btnSound" class="pill-btn icon" title="סאונד">🔊</button>
-        <button id="btnMenu" class="pill-btn icon gold-outline" title="תפריט והגדרות">⚙️</button>
-      </div>
-    </header>
-
-    <!-- 2. Top Opponent Card (AI / Player 2) -->
-    <section class="player-card" id="topPlayerCard">
-      <div class="player-info">
-        <div class="mallet-avatar">
-          <img src="sprites/mallet_ai_3d.png" alt="יריב" />
-        </div>
-        <div class="player-meta">
-          <div class="player-name-row">
-            <span class="player-name" id="topPlayerName">AI טקטיקן</span>
-            <span class="elo-badge" id="topEloBadge">ELO 1450</span>
-          </div>
-          <div class="player-status" id="topPlayerStatus">מוכן לחבטה</div>
-        </div>
-      </div>
-      <div class="score-cluster">
-        <span class="delta-pill" id="topDelta">GOAL!</span>
-        <span class="goal-count" id="topScore">0</span>
-      </div>
-    </section>
-
-    <!-- 3. Chess-Style Live Momentum / Advantage Bar -->
-    <div class="eval-wrap">
-      <div class="eval-bar" dir="ltr">
-        <div class="eval-p1-fill" id="evalP1Fill"></div>
-      </div>
-      <span class="eval-label" id="evalLabel">שוויון 50%</span>
-    </div>
-
-    <!-- 4. 3D Air Hockey Arena Canvas Stage -->
-    <main class="arena-stage" id="arenaStage">
-      <canvas id="arenaCanvas"></canvas>
-      <div class="stage-toast" id="stageToast">גול! 🔥</div>
-    </main>
-
-    <!-- 5. Bottom Player Card (You / Player 1) -->
-    <section class="player-card active-lead" id="botPlayerCard">
-      <div class="player-info">
-        <div class="mallet-avatar">
-          <img src="sprites/mallet_player_3d.png" alt="אתה" />
-        </div>
-        <div class="player-meta">
-          <div class="player-name-row">
-            <span class="player-name" id="botPlayerName">אתה (אדום)</span>
-            <span class="elo-badge" id="speedBadge">0 קמ"ש</span>
-          </div>
-          <div class="player-status" id="botPlayerStatus">גרור את הידית בחצי שלך לחבטה</div>
-        </div>
-      </div>
-      <div class="score-cluster">
-        <span class="delta-pill" id="botDelta">GOAL!</span>
-        <span class="goal-count gold" id="botScore">0</span>
-      </div>
-    </section>
-
-    <!-- 6. Live Match Event Ribbon -->
-    <div class="history-ribbon" id="historyRibbon">
-      <span class="hist-chip">הפנים לקרח • ראשון ל-7 מנצח</span>
-    </div>
-
-    <!-- 7. Chess-Style Bottom Action Dock -->
-    <nav class="bottom-dock">
-      <button id="btnPause" class="dock-btn">
-        <span class="ico" id="pauseIco">⏸️</span>
-        <span class="lbl" id="pauseLbl">השהה</span>
-      </button>
-      <button id="btnTurbo" class="dock-btn">
-        <span class="ico">⚡</span>
-        <span class="lbl" id="turboLbl">רגיל</span>
-      </button>
-      <button id="btnTarget" class="dock-btn active">
-        <span class="ico">🎯</span>
-        <span class="lbl" id="targetLbl">עד 7</span>
-      </button>
-      <button id="btnRestart" class="dock-btn">
-        <span class="ico">🔄</span>
-        <span class="lbl">משחק חדש</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- Royal Setup / Settings Modal -->
-  <div class="modal-backdrop" id="setupModal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <div class="modal-title">🏒 הוקי אוויר 3D מלכותי</div>
-        <button id="btnCloseSetup" class="pill-btn icon">✕</button>
-      </div>
-      <div class="modal-desc">
-        הוקי אוויר בפרספקטיבת 3D עם ידיות ודיסקיות מרונדרות ב-PBR, פיזיקת 60FPS עם ריבאונד מדויק, צלילים מוזרמים ואופליין ו-4 מנועי AI נפרדים.
-      </div>
-
-      <div class="sec-lbl">מצב משחק</div>
-      <div class="grid-2" id="modeChoices">
-        <button class="choice-card selected" data-mode="ai">
-          <span class="ico">🤖</span>
-          <span class="ttl">מול מנוע AI</span>
-          <span class="sub">4 מנועים נפרדים</span>
-        </button>
-        <button class="choice-card" data-mode="pvp">
-          <span class="ico">👥</span>
-          <span class="ttl">2 שחקנים</span>
-          <span class="sub">מולטי-טאץ׳ על המסך</span>
-        </button>
-      </div>
-
-      <div id="aiConfigWrap">
-        <div class="sec-lbl">מנוע בינה מלאכותית (מנוע ייעודי לכל רמה)</div>
-        <div class="grid-2" id="diffChoices">
-          <button class="choice-card" data-diff="novice">
-            <span class="ico">🌱</span>
-            <span class="ttl">קל • מתחיל</span>
-            <span class="sub">תגובה איטית • ELO 850</span>
-          </button>
-          <button class="choice-card selected" data-diff="tactical">
-            <span class="ico">⚔️</span>
-            <span class="ttl">בינוני • טקטיקן</span>
-            <span class="sub">הגנת שער + התקפה • 1450</span>
-          </button>
-          <button class="choice-card" data-diff="master">
-            <span class="ico">👑</span>
-            <span class="ttl">קשה • אמן</span>
-            <span class="sub">חיזוי ריבאונד וזוויות • 2050</span>
-          </button>
-          <button class="choice-card" data-diff="grandmaster">
-            <span class="ico">🔥</span>
-            <span class="ttl">מאסטר • רב-אמן</span>
-            <span class="sub">רייקאסט קירות + סמאש • 2550</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="sec-lbl">שערים לניצחון</div>
-      <div class="grid-3" id="targetChoices">
-        <button class="choice-card" data-target="5">
-          <span class="ico">⚡</span>
-          <span class="ttl">עד 5</span>
-          <span class="sub">בליץ מהיר</span>
-        </button>
-        <button class="choice-card selected" data-target="7">
-          <span class="ico">🏆</span>
-          <span class="ttl">עד 7</span>
-          <span class="sub">טורניר קלאסי</span>
-        </button>
-        <button class="choice-card" data-target="11">
-          <span class="ico">👑</span>
-          <span class="ttl">עד 11</span>
-          <span class="sub">גמר אליפות</span>
-        </button>
-      </div>
-
-      <div class="sec-lbl">עיצוב זירה 3D</div>
-      <div class="grid-3" id="themeChoices">
-        <button class="choice-card selected" data-theme="royal">
-          <span class="ico">👑</span>
-          <span class="ttl">אולם רויאל</span>
-          <span class="sub">שחור וזהב</span>
-        </button>
-        <button class="choice-card" data-theme="ice">
-          <span class="ico">❄️</span>
-          <span class="ttl">קרח אולימפי</span>
-          <span class="sub">בהיר קלאסי</span>
-        </button>
-        <button class="choice-card" data-theme="cyber">
-          <span class="ico">⚡</span>
-          <span class="ttl">ניאון סייבר</span>
-          <span class="sub">ציאן ומג׳נטה</span>
-        </button>
-      </div>
-
-      <div class="stats-strip">
-        <div class="stat-box">
-          <div class="stat-val" id="statWins">0</div>
-          <div class="stat-lbl">ניצחונות</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="statStreak">0</div>
-          <div class="stat-lbl">רצף שיא</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="statTopKmh">0</div>
-          <div class="stat-lbl">שיא קמ"ש</div>
-        </div>
-      </div>
-
-      <button id="btnPlayNow" class="cta-gold">🚀 עלה לזירה עכשיו</button>
+<header>
+  <div class="brand">
+    <div class="logo">G</div>
+    <div>
+      <h1 id="portalTitle">OmniBeat Games</h1>
+      <small>הזרמה ישירה והורדה לאופליין לאפליקציה</small>
     </div>
   </div>
-
-  <!-- Game Over Royal Modal -->
-  <div class="modal-backdrop hidden" id="endModal">
-    <div class="modal-card">
-      <div class="result-hero">
-        <div class="result-crown" id="endCrown">🏆</div>
-        <div class="result-title" id="endTitle">ניצחון מלכותי!</div>
-        <div class="modal-desc" id="endSub">שלטת בזירה עם חבטות מהירות!</div>
-      </div>
-
-      <div class="result-score-big">
-        <div class="res-side">
-          <img src="sprites/mallet_player_3d.png" alt="אתה" />
-          <div class="res-num" id="endP1Num">7</div>
-          <div class="res-lbl" id="endP1Lbl">אתה</div>
-        </div>
-        <div style="font-size:24px;font-weight:900;color:var(--gold)">:</div>
-        <div class="res-side">
-          <img src="sprites/mallet_ai_3d.png" alt="יריב" />
-          <div class="res-num" id="endP2Num">4</div>
-          <div class="res-lbl" id="endP2Lbl">AI</div>
-        </div>
-      </div>
-
-      <div class="stats-strip">
-        <div class="stat-box">
-          <div class="stat-val" id="endMaxKmh">0</div>
-          <div class="stat-lbl">חבטה שיא קמ"ש</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="endSaves">0</div>
-          <div class="stat-lbl">עצירות שלך</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="endSmashes">0</div>
-          <div class="stat-lbl">סמאשים אש</div>
-        </div>
-      </div>
-
-      <button id="btnRematch" class="cta-gold">🔄 משחק חוזר</button>
-      <button id="btnEndMenu" class="cta-secondary">⚙️ שנה מנוע AI / זירה</button>
-    </div>
+  <div class="actions">
+    <button class="btn" id="copyCatalogBtn">העתק קישור לאפליקציה</button>
+    <a class="btn primary" href="admin.html">התחברות מנהל והעלאה</a>
   </div>
+</header>
 
-  <script src="airhockey3d.js?v=1.1.0"></script>
+<main>
+  <div class="toolbar">
+    <input id="searchInput" type="search" placeholder="חפש משחק לפי שם או תיאור..." />
+  </div>
+  <div class="cats" id="catsBar"></div>
+  <div class="grid" id="gamesGrid"></div>
+  <div class="empty" id="emptyState" style="display:none;">לא נמצאו משחקים תואמים.</div>
+</main>
+
+<div id="playerModal">
+  <div class="pbar">
+    <strong id="playerTitle">משחק</strong>
+    <button class="btn" id="closePlayer">סגור משחק</button>
+  </div>
+  <iframe id="playerFrame" allow="autoplay; fullscreen; gamepad"></iframe>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const grid = document.getElementById('gamesGrid');
+const catsBar = document.getElementById('catsBar');
+const emptyState = document.getElementById('emptyState');
+const searchInput = document.getElementById('searchInput');
+const playerModal = document.getElementById('playerModal');
+const playerFrame = document.getElementById('playerFrame');
+const playerTitle = document.getElementById('playerTitle');
+let allGames = [], activeCat = 'הכל';
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 2800);
+}
+
+document.getElementById('copyCatalogBtn').addEventListener('click', () => {
+  const url = new URL('catalog.json', window.location.href).href;
+  navigator.clipboard.writeText(url).then(() => showToast('הקישור הועתק! הדבק אותו במקורות המשחקים באפליקציה.'));
+});
+
+document.getElementById('closePlayer').addEventListener('click', () => {
+  playerFrame.src = 'about:blank';
+  playerModal.classList.remove('open');
+});
+
+function renderCats() {
+  const cats = ['הכל', ...Array.from(new Set(allGames.map(g => g.category).filter(Boolean)))];
+  catsBar.innerHTML = '';
+  cats.forEach(cat => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (cat === activeCat ? ' active' : '');
+    b.textContent = cat;
+    b.onclick = () => { activeCat = cat; renderCats(); renderGames(); };
+    catsBar.appendChild(b);
+  });
+}
+
+function renderGames() {
+  const q = searchInput.value.trim().toLowerCase();
+  const list = allGames.filter(g => {
+    const catOk = activeCat === 'הכל' || g.category === activeCat;
+    const txt = `${g.title || ''} ${g.titleEn || ''} ${g.description || ''} ${g.category || ''}`.toLowerCase();
+    return catOk && (!q || txt.includes(q));
+  });
+  grid.innerHTML = '';
+  emptyState.style.display = list.length ? 'none' : 'block';
+  list.forEach(g => {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `
+      <img class="cover" src="${g.coverUrl ? g.coverUrl + (g.coverUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1') : ''}" alt="${g.title}" onerror="this.style.opacity='0.2'" />
+      <div class="body">
+        <div class="meta">
+          <span class="tag">${g.category || 'משחק'}</span>
+          <span class="tag dim">v${g.version || '1.0'}</span>
+          ${g.sizeMb ? `<span class="tag dim">${g.sizeMb} MB</span>` : ''}
+        </div>
+        <div class="title">${g.title}</div>
+        <div class="desc">${g.description || ''}</div>
+        <div class="card-foot">
+          <button class="btn primary play-btn">שחק עכשיו</button>
+          ${g.offlineZipUrl ? `<a class="btn" href="${g.offlineZipUrl}" download="${g.id}.zip">ZIP אופליין</a>` : ''}
+        </div>
+      </div>`;
+    el.querySelector('.play-btn').onclick = () => {
+      playerTitle.textContent = g.title;
+      playerFrame.src = g.playUrl + (g.playUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1');
+      playerModal.classList.add('open');
+    };
+    grid.appendChild(el);
+  });
+}
+
+searchInput.addEventListener('input', renderGames);
+
+fetch('catalog.json?t=' + Date.now())
+  .then(r => r.json())
+  .then(data => {
+    if (data.portalName) document.getElementById('portalTitle').textContent = data.portalName;
+    allGames = Array.isArray(data.games) ? data.games : [];
+    renderCats();
+    renderGames();
+  })
+  .catch(() => { emptyState.textContent = 'לא ניתן לטעון את catalog.json כרגע.'; emptyState.style.display = 'block'; });
+</script>
 </body>
 </html>
