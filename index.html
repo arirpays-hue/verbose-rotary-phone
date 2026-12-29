@@ -160,7 +160,7 @@ function renderGames() {
     const el = document.createElement('div');
     el.className = 'card';
     el.innerHTML = `
-      <img class="cover" src="${g.coverUrl || ''}" alt="${g.title}" onerror="this.style.opacity='0.2'" />
+      <img class="cover" src="${g.coverUrl ? g.coverUrl + (g.coverUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1') : ''}" alt="${g.title}" onerror="this.style.opacity='0.2'" />
       <div class="body">
         <div class="meta">
           <span class="tag">${g.category || 'משחק'}</span>
@@ -176,7 +176,7 @@ function renderGames() {
       </div>`;
     el.querySelector('.play-btn').onclick = () => {
       playerTitle.textContent = g.title;
-      playerFrame.src = g.playUrl;
+      playerFrame.src = g.playUrl + (g.playUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1');
       playerModal.classList.add('open');
     };
     grid.appendChild(el);
