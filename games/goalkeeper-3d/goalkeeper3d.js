@@ -12,14 +12,14 @@
   //    Penalty spot: z = 11.0m | Goal line: z = 0.0m | Perimeter LED wall: z = 16.5m
   // --------------------------------------------------------------------------
   const GOAL = {
-    halfW: 3.66,
-    height: 2.44,
-    postR: 0.075,
-    ballR: 0.135,
-    spotZ: 11.0,
-    ledZ: 16.8,
-    gloveReachX: 0.62,
-    gloveReachY: 0.44
+    halfW: 3.20,
+    height: 2.90,
+    postR: 0.085,
+    ballR: 0.195,
+    spotZ: 5.5,
+    ledZ: 8.6,
+    gloveReachX: 0.64,
+    gloveReachY: 0.50
   };
 
   const ATMOSPHERES = {
@@ -405,16 +405,16 @@
     }
     planShot(keeper, history) {
       const side = Math.random() < 0.5 ? -1 : 1;
-      const targetX = side * rand(0.95, 2.55);
-      const targetY = rand(0.42, 1.65);
-      const flightTime = rand(0.84, 0.98); // ~74–86 km/h comfortable pace
+      const targetX = side * rand(0.85, 2.25);
+      const targetY = rand(0.55, 1.95);
+      const flightTime = rand(0.84, 0.98);
       return {
         targetX,
         targetY,
         flightTime,
         curveAx: 0.0,
         dipAy: 0.0,
-        feintSign: Math.sign(targetX), // Honest body lean telegraph!
+        feintSign: Math.sign(targetX),
         stutterDelay: 0.0,
         shotLabel: 'בעיטה ישרה',
         statusText: targetX < 0 ? 'מכוון לשמאל...' : 'מכוון לימין...'
@@ -432,12 +432,12 @@
     }
     planShot(keeper, history) {
       const side = Math.random() < 0.5 ? -1 : 1;
-      const high = Math.random() < 0.45;
-      const targetX = side * rand(1.95, 3.18);
-      const targetY = high ? rand(1.55, 2.12) : rand(0.28, 0.92);
+      const high = Math.random() < 0.48;
+      const targetX = side * rand(1.75, 2.82);
+      const targetY = high ? rand(1.80, 2.52) : rand(0.38, 1.08);
       const useCurve = Math.random() < 0.45;
-      const curveAx = useCurve ? (-side * rand(2.6, 4.6)) : 0;
-      const flightTime = rand(0.68, 0.80); // ~88–104 km/h
+      const curveAx = useCurve ? (-side * rand(2.4, 4.2)) : 0;
+      const flightTime = rand(0.68, 0.80);
       return {
         targetX,
         targetY,
@@ -461,16 +461,14 @@
       this.scoreMult = 2.0;
     }
     planShot(keeper, history) {
-      // Exploit early goalkeeper lean!
-      const keeperBias = Math.abs(keeper.x) > 0.45 ? Math.sign(keeper.x) : 0;
+      const keeperBias = Math.abs(keeper.x) > 0.42 ? Math.sign(keeper.x) : 0;
       const side = keeperBias !== 0 && Math.random() < 0.78 ? -keeperBias : (Math.random() < 0.5 ? -1 : 1);
       const roll = Math.random();
 
       if (roll < 0.18) {
-        // Cheeky Panenka lob down the center!
         return {
-          targetX: rand(-0.65, 0.65),
-          targetY: rand(1.65, 2.15),
+          targetX: rand(-0.60, 0.60),
+          targetY: rand(1.95, 2.55),
           flightTime: rand(0.96, 1.08),
           curveAx: 0,
           dipAy: -3.2,
@@ -481,25 +479,23 @@
         };
       }
       if (roll < 0.58) {
-        // Sweeping Banana Curve into the far corner!
-        const targetX = side * rand(2.55, 3.36);
-        const targetY = rand(0.95, 2.16);
+        const targetX = side * rand(2.25, 2.96);
+        const targetY = rand(1.15, 2.58);
         return {
           targetX,
           targetY,
           flightTime: rand(0.58, 0.68),
-          curveAx: side * rand(5.2, 7.6), // Starts inside then bends violently outward to corner!
+          curveAx: side * rand(4.8, 7.2),
           dipAy: -1.4,
-          feintSign: -side, // Deceptive body fake!
+          feintSign: -side,
           stutterDelay: 0.12,
           shotLabel: 'בננה לחיבור',
           statusText: 'מכין בעיטת בננה!'
         };
       }
-      // Laser driven rocket
       return {
-        targetX: side * rand(2.40, 3.32),
-        targetY: Math.random() < 0.55 ? rand(1.68, 2.18) : rand(0.24, 0.75),
+        targetX: side * rand(2.15, 2.92),
+        targetY: Math.random() < 0.55 ? rand(1.95, 2.58) : rand(0.32, 0.90),
         flightTime: rand(0.54, 0.63),
         curveAx: -side * rand(1.8, 3.2),
         dipAy: 0,
@@ -520,21 +516,20 @@
       this.scoreMult = 3.0;
     }
     planShot(keeper, history) {
-      // Analyze player's last 6 dives to exploit directional & height habits!
       const recent = history.slice(-6);
       let leftCount = 0, rightCount = 0, highCount = 0, lowCount = 0;
       for (const h of recent) {
-        if (h.diveX < -0.5) leftCount++;
-        else if (h.diveX > 0.5) rightCount++;
-        if (h.diveY > 1.25) highCount++;
+        if (h.diveX < -0.45) leftCount++;
+        else if (h.diveX > 0.45) rightCount++;
+        if (h.diveY > 1.45) highCount++;
         else lowCount++;
       }
 
       let side = Math.random() < 0.5 ? -1 : 1;
       if (Math.abs(keeper.x) > 0.35) {
-        side = -Math.sign(keeper.x); // Instant punish for cheating early!
+        side = -Math.sign(keeper.x);
       } else if (leftCount - rightCount >= 2) {
-        side = 1; // Player favors diving left -> go right!
+        side = 1;
       } else if (rightCount - leftCount >= 2) {
         side = -1;
       }
@@ -543,13 +538,12 @@
       const roll = Math.random();
 
       if (roll < 0.16) {
-        // Ice-cold Panenka chip
         return {
           targetX: rand(-0.55, 0.55),
-          targetY: rand(1.72, 2.22),
+          targetY: rand(2.05, 2.62),
           flightTime: 1.00,
-          curveAx: rand(-1.2, 1.2),
-          dipAy: -4.2,
+          curveAx: rand(-1.1, 1.1),
+          dipAy: -4.0,
           feintSign: side,
           stutterDelay: 0.28,
           shotLabel: 'פננקה רב-אמן',
@@ -557,14 +551,13 @@
         };
       }
       if (roll < 0.55) {
-        // Lethal Trivela / Outside-foot whip bending into top-bins!
-        const targetX = side * rand(2.75, 3.44);
-        const targetY = preferHigh ? rand(1.72, 2.24) : rand(0.24, 0.72);
+        const targetX = side * rand(2.42, 3.02);
+        const targetY = preferHigh ? rand(2.02, 2.64) : rand(0.32, 0.88);
         return {
           targetX,
           targetY,
-          flightTime: rand(0.49, 0.58), // ~118–132 km/h!
-          curveAx: side * rand(6.8, 9.6),
+          flightTime: rand(0.49, 0.58),
+          curveAx: side * rand(6.4, 9.0),
           dipAy: -2.2,
           feintSign: -side,
           stutterDelay: 0.24,
@@ -572,13 +565,12 @@
           statusText: 'הטעיית גוף + טריבלה!'
         };
       }
-      // Dipping Knuckleball rocket kissing inside of crossbar/post
       return {
-        targetX: side * rand(2.65, 3.40),
-        targetY: preferHigh ? rand(1.82, 2.25) : rand(0.26, 0.85),
+        targetX: side * rand(2.35, 2.98),
+        targetY: preferHigh ? rand(2.12, 2.65) : rand(0.34, 0.98),
         flightTime: rand(0.47, 0.55),
-        curveAx: (Math.random() < 0.5 ? -1 : 1) * rand(4.5, 6.8),
-        dipAy: -3.5,
+        curveAx: (Math.random() < 0.5 ? -1 : 1) * rand(4.2, 6.4),
+        dipAy: -3.2,
         feintSign: -side,
         stutterDelay: 0.18,
         shotLabel: 'פגז נאקל-בול!',
@@ -634,7 +626,7 @@
     phaseTimer: 0,
     shotPlan: null,
     strikerX: 0,
-    strikerZ: 14.2,
+    strikerZ: 7.45,
     strikerPose: 'idle',
 
     // 3D Ball physics state
@@ -715,10 +707,13 @@
   // --------------------------------------------------------------------------
   let CW = 360, CH = 480, DPR = 1;
   const CAM = {
-    eyeY: 1.38,
-    eyeZ: -4.15,
-    fovScale: 1.0,
-    horizonY: 150
+    eyeX: 0.0,
+    eyeY: 1.52,
+    eyeZ: -5.60,
+    fovX: 1.0,
+    fovY: 1.0,
+    horizonY: 150,
+    zoomBoost: 1.0
   };
 
   function resizeCanvas() {
@@ -734,31 +729,38 @@
   window.addEventListener('resize', resizeCanvas);
 
   function updateCamera() {
-    // Fit the full 7.32m FIFA goal width with clean post margins on portrait AND landscape screens!
-    const distGoal = -CAM.eyeZ; // 4.15m from eye to goal line
-    const targetGoalHalfPx = Math.min(CW * 0.445, CH * 0.56);
-    CAM.fovScale = (targetGoalHalfPx * distGoal) / GOAL.halfW;
-    // Place horizon high enough so grass pitch, penalty spot, AND OmniBeat LED boards are beautifully framed!
-    CAM.horizonY = CH * 0.39;
+    // Telephoto close-up stadium broadcast lens:
+    // Goal fills ~94% of width and ~72% of height; goal line sits cleanly at bottom (90% H) with ZERO wasted grass!
+    const distGoal = -CAM.eyeZ; // 5.60m telephoto focal distance -> striker & ball look HUGE and right in front of you!
+    const scaleXGoal = (CW * 0.468) / GOAL.halfW;
+    const scaleYGoal = (CH * 0.72) / GOAL.height;
+    CAM.fovX = scaleXGoal * distGoal;
+    CAM.fovY = Math.min(scaleYGoal, scaleXGoal * 1.92) * distGoal;
+    const scaleYEff = CAM.fovY / distGoal;
+    CAM.horizonY = CH * 0.905 - CAM.eyeY * scaleYEff;
   }
   resizeCanvas();
 
   function project3D(wx, wy, wz) {
-    const dz = Math.max(0.45, wz - CAM.eyeZ);
-    const scale = CAM.fovScale / dz;
-    const sx = CW * 0.5 + wx * scale;
-    const sy = CAM.horizonY - (wy - CAM.eyeY) * scale;
-    return { x: sx, y: sy, scale, dz };
+    const dz = Math.max(0.65, wz - CAM.eyeZ);
+    const sxScale = (CAM.fovX * CAM.zoomBoost) / dz;
+    const syScale = (CAM.fovY * CAM.zoomBoost) / dz;
+    const scale = (sxScale + syScale) * 0.5;
+    const sx = CW * 0.5 + (wx - CAM.eyeX) * sxScale;
+    const sy = CAM.horizonY - (wy - CAM.eyeY) * syScale;
+    return { x: sx, y: sy, scale, sxScale, syScale, dz };
   }
 
   // Exact analytical inverse on the goal plane (z = 0) for 1:1 glove touch/dive aiming!
   function screenToGoalPlane(sx, sy) {
-    const scale = CAM.fovScale / (-CAM.eyeZ);
-    const wx = (sx - CW * 0.5) / scale;
-    const wy = CAM.eyeY - (sy - CAM.horizonY) / scale;
+    const dz = -CAM.eyeZ;
+    const sxScale = (CAM.fovX * CAM.zoomBoost) / dz;
+    const syScale = (CAM.fovY * CAM.zoomBoost) / dz;
+    const wx = CAM.eyeX + (sx - CW * 0.5) / sxScale;
+    const wy = CAM.eyeY - (sy - CAM.horizonY) / syScale;
     return {
       x: clamp(wx, -GOAL.halfW + 0.22, GOAL.halfW - 0.22),
-      y: clamp(wy, 0.22, GOAL.height - 0.14)
+      y: clamp(wy, 0.24, GOAL.height - 0.16)
     };
   }
 
@@ -769,8 +771,8 @@
     state.phase = 'ready';
     state.phaseTimer = 0.72;
     state.shotPlan = null;
-    state.strikerX = -0.35;
-    state.strikerZ = 14.3;
+    state.strikerX = -0.32;
+    state.strikerZ = 7.45;
     state.strikerPose = 'idle';
 
     state.ball.x = 0;
@@ -803,8 +805,8 @@
     state.impactMarker = null;
     state.particles = [];
 
-    state.keeper.x = 0; state.keeper.y = 1.05;
-    state.keeper.tx = 0; state.keeper.ty = 1.05;
+    state.keeper.x = 0; state.keeper.y = 1.25;
+    state.keeper.tx = 0; state.keeper.ty = 1.25;
     state.keeper.vx = 0; state.keeper.vy = 0;
     state.keeper.diveTilt = 0;
 
@@ -834,9 +836,9 @@
     b.caught = false;
     b.trail = [];
 
-    // Realistic shot velocity in km/h (11m / flightTime * 3.6 * visual pitch factor)
-    const speedMps = Math.hypot(b.vx, b.vy, b.vz);
-    state.lastShotKmh = Math.round(clamp(speedMps * 5.2, 62, 138));
+    // Realistic FIFA penalty velocity in km/h calibrated from 11m equivalent flight time!
+    const equivMps = 11.0 / Math.max(0.42, T);
+    state.lastShotKmh = Math.round(clamp(equivMps * 4.45 + Math.abs(b.ax) * 1.4, 68, 136));
 
     state.strikerPose = 'kick';
     state.phase = 'flight';
@@ -989,9 +991,18 @@
     kp.x = nx;
     kp.y = ny;
 
-    // Realistic ergonomic dive tilt based on horizontal reach + velocity
-    const targetTilt = clamp(kp.x * 0.14 + kp.vx * 0.045, -0.58, 0.58);
+    // Realistic ergonomic dive tilt + subtle close-up POV camera lean & rush zoom!
+    const targetTilt = clamp(kp.x * 0.15 + kp.vx * 0.045, -0.58, 0.58);
     kp.diveTilt += (targetTilt - kp.diveTilt) * (1 - Math.exp(-rawDt * 14));
+
+    const focusX = state.phase === 'flight'
+      ? (kp.x * 0.55 + state.ball.x * 0.45) * 0.14
+      : kp.x * 0.10;
+    const targetZoom = state.phase === 'flight'
+      ? (1.0 + clamp(1 - state.ball.z / GOAL.spotZ, 0, 1) * 0.045)
+      : (state.slowMoTimer > 0 ? 1.055 : 1.0);
+    CAM.eyeX += (clamp(focusX, -0.55, 0.55) - CAM.eyeX) * (1 - Math.exp(-rawDt * 7.5));
+    CAM.zoomBoost += (targetZoom - CAM.zoomBoost) * (1 - Math.exp(-rawDt * 8.0));
 
     // Penalty kick state machine
     if (state.phase === 'ready') {
@@ -1011,8 +1022,8 @@
       const stutter = state.shotPlan && state.shotPlan.stutterDelay > 0.15 && prog > 0.48 && prog < 0.68;
       const effProg = stutter ? 0.52 : prog;
       const feintX = (state.shotPlan ? state.shotPlan.feintSign : 0) * 0.36;
-      state.strikerX = -0.35 + (feintX * 0.65 + 0.25) * effProg;
-      state.strikerZ = 14.3 - (14.3 - (GOAL.spotZ + 0.45)) * effProg;
+      state.strikerX = -0.32 + (feintX * 0.65 + 0.24) * effProg;
+      state.strikerZ = 7.45 - (7.45 - (GOAL.spotZ + 0.35)) * effProg;
       state.strikerPose = (Math.floor(prog * 7) % 2 === 0 && !stutter) ? 'run' : 'idle';
 
       if (state.phaseTimer <= 0) {
@@ -1274,25 +1285,33 @@
       ctx.fill();
     }
 
-    // 3. Tiered Stadium Crowd Stands + Ambient Camera Flashes
-    const standTop = horY * 0.56;
+    // 3. Multi-Tier Stadium Crowd Stands + Illuminated Upper Balcony + Camera Flashes
+    const standTop = horY * 0.30;
     const standGrad = ctx.createLinearGradient(0, standTop, 0, horY);
     standGrad.addColorStop(0, atm.standBg);
-    standGrad.addColorStop(1, '#09101d');
+    standGrad.addColorStop(0.55, '#0d1628');
+    standGrad.addColorStop(1, '#080e1a');
     ctx.fillStyle = standGrad;
     ctx.fillRect(0, standTop, CW, horY - standTop);
 
-    // Tiered seat rows & subtle colorful spectators
+    // Upper stadium roof fascia & balcony LED ribbon
+    const midBalconyY = standTop + (horY - standTop) * 0.44;
+    ctx.fillStyle = 'rgba(56, 232, 255, 0.20)';
+    ctx.fillRect(0, midBalconyY, CW, 2.5);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+    ctx.fillRect(0, midBalconyY + 2.5, CW, 5);
+
+    // Dense 10-row tiered crowd spectators filling the backdrop!
     const standH = horY - standTop;
-    for (let r = 0; r < 6; r++) {
-      const ry = standTop + (r + 0.5) * (standH / 6);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    for (let r = 0; r < 10; r++) {
+      const ry = standTop + (r + 0.5) * (standH / 10);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
       ctx.fillRect(0, ry - 1, CW, 1.5);
-      for (let x = 6; x < CW; x += 11) {
+      for (let x = 5; x < CW; x += 10) {
         const hue = (x * 19 + r * 47) % 360;
-        ctx.fillStyle = `hsla(${hue}, 38%, 54%, 0.26)`;
+        ctx.fillStyle = `hsla(${hue}, 42%, 56%, 0.30)`;
         ctx.beginPath();
-        ctx.arc(x, ry, 2.0, 0, Math.PI * 2);
+        ctx.arc(x, ry, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1300,16 +1319,16 @@
       for (const fl of state.crowdFlashes) {
         const pulse = Math.pow(Math.max(0, Math.sin(nowSec * fl.speed + fl.phase)), 18);
         if (pulse > 0.15) {
-          ctx.fillStyle = `rgba(255, 255, 255, ${(pulse * 0.85).toFixed(3)})`;
+          ctx.fillStyle = `rgba(255, 255, 255, ${(pulse * 0.88).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(fl.u * CW, standTop + fl.v * (standH * 0.82), 2.5 + pulse * 4, 0, Math.PI * 2);
+          ctx.arc(fl.u * CW, standTop + fl.v * (standH * 0.78), 2.5 + pulse * 4.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
 
     // 4. SCROLLING STADIUM PERIMETER LED ADVERTISING BOARDS — OMNIBEAT ("Every Sound. One Place.")!
-    const ledH = Math.max(30, Math.min(50, CH * 0.095));
+    const ledH = Math.max(40, Math.min(62, CH * 0.132));
     const ledTopY = horY - ledH;
     // Ambient cyan/emerald glow cast onto grass right below LED boards!
     const ledReflect = ctx.createLinearGradient(0, horY, 0, horY + 28);
@@ -1373,27 +1392,26 @@
     };
     // Goal line
     drawLine3D(-14, 0, 14, 0);
-    // 6-yard goal area box (width 18.3m, depth 5.5m)
-    drawLine3D(-5.5, 0, -5.5, 5.5);
-    drawLine3D( 5.5, 0,  5.5, 5.5);
-    drawLine3D(-5.5, 5.5, 5.5, 5.5);
-    // 18-yard penalty area top edge
-    drawLine3D(-10.5, 0, -10.5, 15.8);
-    drawLine3D( 10.5, 0,  10.5, 15.8);
-    drawLine3D(-10.5, 15.8, 10.5, 15.8);
+    // 6-yard goal area box & 18-yard penalty box scaled cleanly for close-up telephoto view
+    drawLine3D(-4.2, 0, -4.2, 3.2);
+    drawLine3D( 4.2, 0,  4.2, 3.2);
+    drawLine3D(-4.2, 3.2, 4.2, 3.2);
+    drawLine3D(-7.8, 0, -7.8, 7.8);
+    drawLine3D( 7.8, 0,  7.8, 7.8);
+    drawLine3D(-7.8, 7.8, 7.8, 7.8);
 
-    // Penalty Spot (z = 11.0m)
+    // Penalty Spot
     const spotP = project3D(0, 0, GOAL.spotZ);
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
     ctx.beginPath();
-    ctx.ellipse(spotP.x, spotP.y, Math.max(4, spotP.scale * 0.16), Math.max(2, spotP.scale * 0.06), 0, 0, Math.PI * 2);
+    ctx.ellipse(spotP.x, spotP.y, Math.max(6, spotP.sxScale * 0.22), Math.max(2.5, spotP.syScale * 0.06), 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     // 7. 3D Striker Sprite at Penalty Spot (with ground shadow!)
     const stP = project3D(state.strikerX, 0, state.strikerZ);
-    const stH = stP.scale * 1.88;
-    const stW = stH * 0.75;
+    const stH = stP.syScale * 1.98;
+    const stW = stH * 0.74;
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
@@ -1427,7 +1445,7 @@
     const drawBall = () => {
       const bGround = project3D(b.x, 0, b.z);
       const bAir = project3D(b.x, b.y, b.z);
-      const bSize = Math.max(10, bAir.scale * GOAL.ballR * 2.15);
+      const bSize = Math.max(16, bAir.scale * GOAL.ballR * 2.38);
 
       // Dynamic Ground Shadow (shrinks & fades as ball rises into air!)
       const hFactor = clamp(1 - b.y / 3.2, 0.25, 1.0);
@@ -1534,7 +1552,7 @@
     // 11. 3D PRO GOALKEEPER GLOVES (LEFT & RIGHT — ARTICULATED DIVE & CATCH!)
     const kp = state.keeper;
     const kpP = project3D(kp.x, kp.y, 0);
-    const glSize = Math.max(54, kpP.scale * 0.78);
+    const glSize = Math.max(64, kpP.scale * 0.94);
     const sep = glSize * (0.44 - kp.catchGrip * 0.14); // Gloves pull together when gripping ball!
 
     // Subtle target zone glow behind gloves when user touches or right on save
