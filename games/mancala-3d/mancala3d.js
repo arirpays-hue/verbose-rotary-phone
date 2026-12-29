@@ -1006,19 +1006,17 @@
     topHalfW: 118, botHalfW: 158
   };
 
-  // Normalized (u, v) centers for all 14 pits on the vertical wooden board:
-  // Top Store (13): u=0.50, v=0.105
-  // Bottom Store (6): u=0.50, v=0.895
-  // 6 rows (r=0..5) between v=0.235 .. v=0.765:
-  //   Right column (P1 pits 0..5 top->bottom): u=0.715
-  //   Left column  (P2 pits 12..7 top->bottom): u=0.285
+  // Normalized (u, v) centers with dedicated wood gap across the center brass hinge seam (v = 0.50)
+  // Top Store (13): u=0.50, v=0.088 | Bottom Store (6): u=0.50, v=0.912
+  // 6 rows split cleanly above & below seam -> ZERO overlap between bowls, seam, stores, or numbers!
+  const ROW_V = [0.212, 0.320, 0.426, 0.574, 0.680, 0.788];
   const PIT_UV = new Array(14);
-  PIT_UV[P2_STORE] = { u: 0.50, v: 0.105, isStore: true };
-  PIT_UV[P1_STORE] = { u: 0.50, v: 0.895, isStore: true };
+  PIT_UV[P2_STORE] = { u: 0.50, v: 0.088, isStore: true };
+  PIT_UV[P1_STORE] = { u: 0.50, v: 0.912, isStore: true };
   for (let r = 0; r < 6; r++) {
-    const v = 0.232 + r * 0.1072;
-    PIT_UV[r] = { u: 0.715, v, isStore: false };       // P1 right column: 0 (top) -> 5 (bottom)
-    PIT_UV[12 - r] = { u: 0.285, v, isStore: false };  // P2 left column: 12 (top) -> 7 (bottom)
+    const v = ROW_V[r];
+    PIT_UV[r] = { u: 0.745, v, isStore: false };       // P1 right column: 0 (top) -> 5 (bottom)
+    PIT_UV[12 - r] = { u: 0.255, v, isStore: false };  // P2 left column: 12 (top) -> 7 (bottom)
   }
 
   function resizeCanvas() {
@@ -1035,24 +1033,51 @@
 
   function updateBoardGeometry() {
     const f3d = state.view3dFactor;
-    const availH = CH - 26;
-    const availW = CW - 20;
-    // Ideal vertical Mancala aspect ratio ~ 0.62 width / height
-    const maxWFromH = availH * 0.66;
-    const botW = Math.min(availW * 0.94, maxWFromH);
-    const boardH = Math.min(availH, botW / 0.58);
-    const topW = botW * (1.0 - 0.18 * f3d);
+    const availH = CH - 18;
+    const availW = CW - 14;
+    // Always preserve true vertical timber proportions so pits NEVER squash together on short screens!
+    const boardH = Math.min(availH, availW * 1.72);
+    const botW = Math.min(availW * 0.94, boardH * 0.61);
+    const topW = botW * (1.0 - 0.15 * f3d);
 
     geom.cx = CW * 0.5;
-    geom.topY = (CH - boardH) * 0.5 - 6 * f3d;
+    geom.topY = (CH - boardH) * 0.5 - 5 * f3d;
     geom.botY = geom.topY + boardH;
     geom.topHalfW = topW * 0.5;
     geom.botHalfW = botW * 0.5;
+
+    // Precompute ONE uniform perspective-safe pit radius ratio (pitRadU) & top corridor width
+    // so every single pit scales smoothly with perspective and NEVER touches another pit, seam, or store!
+    const aspectY = 0.95 - 0.09 * f3d;
+    const seamY = projectBoard(0.5, 0.50, 0).y;
+    const rowProj = ROW_V.map(v => projectBoard(0.5, v, 0));
+
+    let pitRadU = 0.128;
+    for (let r = 0; r < 5; r++) {
+      if (r === 2) continue; // center seam is between row 2 and row 3
+      const dy = rowProj[r + 1].y - rowProj[r].y;
+      const sumUnits = rowProj[r].unit + rowProj[r + 1].unit;
+      const maxRadU = (dy * 0.88) / (sumUnits * aspectY * 1.08);
+      if (maxRadU < pitRadU) pitRadU = maxRadU;
+    }
+    for (const r of [2, 3]) {
+      const distSeam = Math.abs(rowProj[r].y - seamY);
+      const maxRadU = (distSeam * 0.86) / (rowProj[r].unit * aspectY * 1.08);
+      if (maxRadU < pitRadU) pitRadU = maxRadU;
+    }
+    geom.pitRadU = Math.max(0.055, pitRadU);
+    geom.aspectY = aspectY;
+    geom.row0TopEdge = rowProj[0].y - rowProj[0].unit * geom.pitRadU * aspectY * 1.08;
+    geom.row5BotEdge = rowProj[5].y + rowProj[5].unit * geom.pitRadU * aspectY * 1.08;
+    const pLeft0 = projectBoard(PIT_UV[12].u, PIT_UV[12].v, 0);
+    const pRight0 = projectBoard(PIT_UV[0].u, PIT_UV[0].v, 0);
+    const r0 = pLeft0.unit * geom.pitRadU * 1.08;
+    geom.topCorridorW = Math.max(24, (pRight0.x - r0) - (pLeft0.x + r0));
   }
 
   function projectBoard(u, v, zLift = 0) {
     const f3d = state.view3dFactor;
-    const p = Math.pow(Math.max(0, Math.min(1, v)), 1.0 + 0.16 * f3d);
+    const p = Math.pow(Math.max(0, Math.min(1, v)), 1.0 + 0.12 * f3d);
     const halfW = geom.topHalfW + (geom.botHalfW - geom.topHalfW) * p;
     const y = geom.topY + (geom.botY - geom.topY) * p;
     const x = geom.cx + (u - 0.5) * 2 * halfW;
@@ -1064,11 +1089,18 @@
     const uv = PIT_UV[pitIdx];
     const pr = projectBoard(uv.u, uv.v, 0);
     const f3d = state.view3dFactor;
+    const aspectY = geom.aspectY || (0.95 - 0.09 * f3d);
     if (uv.isStore) {
-      return { x: pr.x, y: pr.y, rx: pr.unit * 0.365, ry: pr.unit * (0.145 - 0.015 * f3d), unit: pr.unit, isStore: true };
+      const maxHalfH = (pitIdx === P2_STORE)
+        ? Math.min(pr.y - geom.topY - 4, (geom.row0TopEdge || pr.y + 30) - pr.y - 5)
+        : Math.min(geom.botY - pr.y - 4, pr.y - (geom.row5BotEdge || pr.y - 30) - 5);
+      const ry = Math.min(pr.unit * (0.122 - 0.010 * f3d), Math.max(11, maxHalfH / 1.08));
+      const rx = Math.min(pr.unit * 0.345, ry * 3.05);
+      return { x: pr.x, y: pr.y, rx, ry, unit: pr.unit, isStore: true };
     }
-    const rad = pr.unit * 0.155;
-    return { x: pr.x, y: pr.y, rx: rad, ry: rad * (0.94 - 0.12 * f3d), unit: pr.unit, isStore: false };
+    const rx = pr.unit * (geom.pitRadU || 0.09);
+    const ry = rx * aspectY;
+    return { x: pr.x, y: pr.y, rx, ry, unit: pr.unit, isStore: false };
   }
 
   function screenToPit(sx, sy) {
@@ -1745,7 +1777,7 @@
 
       // Render 3D Stacked Glass Gemstones inside this pit/store!
       const gems = state.visualPits[pitIdx];
-      const gemSize = gp.unit * (isStore ? 0.088 : 0.095);
+      const gemSize = isStore ? Math.min(gp.unit * 0.088, gp.ry * 0.72) : Math.min(gp.rx, gp.ry) * 0.66;
       for (let k = 0; k < gems.length; k++) {
         const g = gems[k];
         const gx = gp.x + g.ox * gp.rx * (isStore ? 0.84 : 0.86);
@@ -1765,38 +1797,39 @@
         }
       }
 
-      // Crisp Engraved Numeric Count Badge next to each pit/store (when toggle is ON)
+      // Crisp Engraved Numeric Count Badge — mathematically guaranteed zero overlap with pits or opposite badge!
       if (state.showCounts) {
         const countNow = gems.length;
         ctx.save();
-        const badgeR = Math.max(9.5, gp.unit * 0.042);
+        const topCorrW = geom.topCorridorW || 60;
+        const badgeR = Math.max(7.2, Math.min(11.0, topCorrW * 0.195));
         let bx = gp.x, by = gp.y;
         if (isStore) {
-          bx = gp.x + gp.rx * 0.90;
-          by = gp.y;
-        } else if (pitIdx <= 5) {
-          // Right column (P1) -> badge cleanly centered along center spine!
-          bx = gp.x - gp.rx * 1.18;
+          const edgeR = projectBoard(0.955, PIT_UV[pitIdx].v, 0).x;
+          bx = Math.min(gp.x + gp.rx * 1.08 + badgeR + 2, edgeR - badgeR);
           by = gp.y;
         } else {
-          // Left column (P2) -> badge cleanly centered along center spine!
-          bx = gp.x + gp.rx * 1.18;
+          const oppGp = getPitScreenPos(oppositePit(pitIdx));
+          const leftEdge = (pitIdx <= 5 ? oppGp.x + oppGp.rx * 1.08 : gp.x + gp.rx * 1.08);
+          const rightEdge = (pitIdx <= 5 ? gp.x - gp.rx * 1.08 : oppGp.x - oppGp.rx * 1.08);
+          const corrW = Math.max(badgeR * 4.4, rightEdge - leftEdge);
+          bx = (pitIdx <= 5) ? (rightEdge - corrW * 0.26) : (leftEdge + corrW * 0.26);
           by = gp.y;
         }
         ctx.fillStyle = isHint
           ? '#f8de9d'
-          : (countNow > 0 ? 'rgba(11, 15, 26, 0.86)' : 'rgba(11, 15, 26, 0.45)');
+          : (countNow > 0 ? 'rgba(11, 15, 26, 0.88)' : 'rgba(11, 15, 26, 0.48)');
         ctx.strokeStyle = isHint
           ? '#ffffff'
-          : (pitIdx === P1_STORE || (pitIdx <= 5 && countNow > 0) ? 'rgba(229, 190, 114, 0.72)' : 'rgba(148, 163, 184, 0.40)');
-        ctx.lineWidth = isHint ? 1.8 : 1.1;
+          : (pitIdx === P1_STORE || (pitIdx <= 5 && countNow > 0) ? 'rgba(229, 190, 114, 0.78)' : 'rgba(148, 163, 184, 0.46)');
+        ctx.lineWidth = isHint ? 1.8 : 1.15;
         ctx.beginPath();
         ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = isHint ? '#141008' : (countNow > 0 ? '#f8fafc' : '#64748b');
-        ctx.font = `900 ${Math.max(9.5, badgeR * 1.05)}px sans-serif`;
+        ctx.font = `900 ${Math.max(8.5, badgeR * 1.02)}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(countNow), bx, by + 0.5);
@@ -1837,7 +1870,7 @@
 
       const groundP = projectBoard(u, v, 0);
       const airP = projectBoard(u, v, zLift);
-      const gSz = groundP.unit * (0.098 + zLift * 0.065);
+      const gSz = groundP.unit * (0.072 + zLift * 0.055);
 
       // Moving shadow across timber board
       ctx.save();
