@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-29T17:12:23Z",
+  "updatedAt": "2026-12-29T17:55:36Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -60,6 +60,21 @@
       "coverUrl": "games/air-hockey-3d/cover.png",
       "playUrl": "games/air-hockey-3d/index.html",
       "offlineZipUrl": "games/air-hockey-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "goalkeeper-3d",
+      "title": "עצירת גולים 3D",
+      "titleEn": "OmniBeat Keeper Pro 3D",
+      "description": "שוער פנדלים בתלת-ממד עם כפפות וכדור מרונדרים, שלטי LED של OmniBeat (Every Sound. One Place.) במגרש, פיזיקת בננה ורשת דינמית, צלילי כדורגל אמיתיים ו-4 מנועי חלוץ AI נפרדים.",
+      "descriptionEn": "3D Penalty Goalkeeper with PBR gloves & spinning ball sprites, OmniBeat LED perimeter stadium boards, Magnus curve physics, streamed real football SFX & 4 dedicated Striker AI engines.",
+      "category": "ספורט",
+      "version": "1.0.0",
+      "sizeMb": 0.46,
+      "orientation": "portrait",
+      "coverUrl": "games/goalkeeper-3d/cover.png",
+      "playUrl": "games/goalkeeper-3d/index.html",
+      "offlineZipUrl": "games/goalkeeper-3d/bundle.zip",
       "featured": true
     }
   ]
