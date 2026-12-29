@@ -1,0 +1,77 @@
+{
+  "sling_snap": {
+    "local": "sounds/sling_snap.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/rubber_glove_snapping_series.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"
+    ],
+    "maxDur": 0.24,
+    "gain": 0.92
+  },
+  "band_stretch": {
+    "local": "sounds/band_stretch.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/rubber_squeaking.ogg"
+    ],
+    "maxDur": 0.16,
+    "gain": 0.42
+  },
+  "puck_clack": {
+    "local": "sounds/puck_clack.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/billiard_balls_hit.ogg",
+      "https://actions.google.com/sounds/v1/sports/pool_table_ball_clacks.ogg"
+    ],
+    "maxDur": 0.24,
+    "gain": 0.96
+  },
+  "wall_hit": {
+    "local": "sounds/wall_hit.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/woodblock_hit.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"
+    ],
+    "maxDur": 0.2,
+    "gain": 0.86
+  },
+  "gate_hit": {
+    "local": "sounds/gate_hit.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.82
+  },
+  "slot_pass": {
+    "local": "sounds/slot_pass.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.22,
+    "gain": 0.8
+  },
+  "round_win": {
+    "local": "sounds/round_win.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/xylophone_tip_toe_scale_up.ogg"
+    ],
+    "maxDur": 1.35,
+    "gain": 0.84
+  },
+  "cheer": {
+    "local": "sounds/cheer.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 2.25,
+    "gain": 0.56
+  },
+  "ui_click": {
+    "local": "sounds/ui_click.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/office/button_push.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.62
+  }
+}
