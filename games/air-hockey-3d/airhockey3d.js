@@ -14,6 +14,7 @@
     halfW: 1.0,
     halfH: 1.62,
     goalHalfW: 0.365,
+    cornerR: 0.24,
     puckR: 0.088,
     malletR: 0.145
   };
@@ -398,7 +399,104 @@
     return clamp(rawX, minX, maxX);
   }
 
-  // ENGINE 1: NOVICE (ELO 850) — Casual Learner (slow tracking, slight aim drift, forgiving defense)
+  // Shared Wall & Corner Recovery Intelligence for ALL 4 AI Engines:
+  // 1) If AI just pinched/bounced puck near a rail, back off cleanly so puck rolls free.
+  // 2) If puck sits near a side wall or top corner in AI's half, approach from ABOVE/OUTSIDE
+  //    to scoop it cleanly INWARD & DOWNWARD toward the player — NEVER pushing it into the wall!
+  function resolveAiWallAndCorner(ai, puck, baseMaxSpd) {
+    // Active retreat cooldown right after releasing a wall pinch
+    if (ai.retreatTimer > 0) {
+      return {
+        tx: clamp(puck.x * 0.35, -0.42, 0.42),
+        ty: clamp(Math.max(puck.y + 0.38, -1.12), -1.18, -0.42),
+        maxSpd: baseMaxSpd * 1.12,
+        status: 'מתארגן מחדש'
+      };
+    }
+
+    if (puck.y >= -0.02) return null;
+
+    const nearSideWall = Math.abs(puck.x) > (ARENA.halfW - 0.30);
+    const nearTopWall = puck.y < (-ARENA.halfH + 0.34);
+    const nearCorner = nearSideWall && nearTopWall;
+
+    if (!nearSideWall && !nearTopWall) return null;
+
+    const sgnX = puck.x >= 0 ? 1 : -1;
+    const dist = Math.hypot(ai.x - puck.x, ai.y - puck.y);
+
+    // If puck is tucked deep in top-left or top-right corner
+    if (nearCorner) {
+      // If AI is already crowding/pinning the corner from inside, step back first!
+      const aiCrowdingFromInside = dist < 0.34 && (ai.y > puck.y + 0.04 || Math.abs(ai.x) < Math.abs(puck.x) - 0.03);
+      if (aiCrowdingFromInside) {
+        ai.retreatTimer = 0.28;
+        return {
+          tx: -sgnX * 0.22,
+          ty: -1.02,
+          maxSpd: baseMaxSpd * 1.15,
+          status: 'משחרר מהפינה'
+        };
+      }
+      // Safe scoop: position slightly ABOVE/BELOW? In top corner, swipe from center-top edge outward->downward
+      // so contact normal pushes puck cleanly DOWN-INWARD into open rink!
+      const approachX = clamp(puck.x - sgnX * 0.06, -ARENA.halfW + ARENA.malletR, ARENA.halfW - ARENA.malletR);
+      const approachY = clamp(puck.y - 0.14, -ARENA.halfH + ARENA.malletR, -0.35);
+      // If mallet is already above/behind the corner puck, drive down-inward cleanly!
+      if (ai.y <= puck.y + 0.04 && dist < 0.30) {
+        return {
+          tx: puck.x - sgnX * 0.32,
+          ty: puck.y + 0.42,
+          maxSpd: baseMaxSpd * 1.15,
+          status: 'מחלץ מהפינה!'
+        };
+      }
+      return { tx: approachX, ty: approachY, maxSpd: baseMaxSpd, status: 'עוקף את הפינה' };
+    }
+
+    // Side-wall rail puck (far left or far right rail in AI half)
+    if (nearSideWall) {
+      // If AI is below the puck or pushing straight sideways into the wall, loop ABOVE it first!
+      if (ai.y > puck.y - 0.04) {
+        return {
+          tx: clamp(puck.x - sgnX * 0.26, -ARENA.halfW + ARENA.malletR + 0.04, ARENA.halfW - ARENA.malletR - 0.04),
+          ty: clamp(puck.y - 0.26, -ARENA.halfH + ARENA.malletR + 0.04, -0.32),
+          maxSpd: baseMaxSpd * 1.08,
+          status: 'עוקף לאגף'
+        };
+      }
+      // AI is already above the rail puck: slice down & slightly inward so puck rockets away from wall!
+      return {
+        tx: clamp(puck.x - sgnX * 0.05, -ARENA.halfW + ARENA.malletR, ARENA.halfW - ARENA.malletR),
+        ty: clamp(puck.y + 0.16, -ARENA.halfH + ARENA.malletR + 0.06, -ARENA.malletR - 0.03),
+        maxSpd: baseMaxSpd * 1.10,
+        status: 'מעיף מהקיר! ⚡'
+      };
+    }
+
+    // Near top back wall (outside goal mouth): sweep sideways/downward safely, NEVER into own net!
+    if (nearTopWall && Math.abs(puck.x) > ARENA.goalHalfW * 0.72) {
+      if (ai.y > puck.y + 0.08 && Math.abs(ai.x - puck.x) < 0.24) {
+        // Step aside toward goal side so we don't jam it into back wall
+        return {
+          tx: clamp(puck.x - sgnX * 0.30, -0.45, 0.45),
+          ty: -1.16,
+          maxSpd: baseMaxSpd * 1.08,
+          status: 'מפנה קו שער'
+        };
+      }
+      return {
+        tx: clamp(puck.x + sgnX * 0.04, -ARENA.halfW + ARENA.malletR, ARENA.halfW - ARENA.malletR),
+        ty: clamp(puck.y + 0.18, -ARENA.halfH + ARENA.malletR, -0.30),
+        maxSpd: baseMaxSpd,
+        status: 'מרחיק מהשער'
+      };
+    }
+
+    return null;
+  }
+
+  // ENGINE 1: NOVICE (ELO 850) — Casual Learner (forgiving speed, smart wall/corner clearance)
   class NoviceAirHockeyAI {
     constructor() {
       this.id = 'novice';
@@ -410,15 +508,27 @@
     }
     computeTarget(dt, ai, puck, player) {
       this.wobblePhase += dt * 2.1;
-      const wobble = Math.sin(this.wobblePhase) * 0.16;
-      const maxSpd = 2.05;
-      let tx = 0, ty = -1.24;
+      const wobble = Math.sin(this.wobblePhase) * 0.12;
+      const maxSpd = 2.15;
 
+      const wallFix = resolveAiWallAndCorner(ai, puck, maxSpd);
+      if (wallFix) {
+        this.statusText = wallFix.status;
+        return { tx: wallFix.tx, ty: wallFix.ty, maxSpd: wallFix.maxSpd };
+      }
+
+      let tx = 0, ty = -1.24;
       if (puck.y < -0.05) {
-        // Slowly chase puck in own half
-        tx = puck.x + wobble;
-        ty = clamp(puck.y - 0.05, -ARENA.halfH + ARENA.malletR + 0.08, -ARENA.malletR - 0.08);
-        this.statusText = 'מתקרב לדיסקית';
+        if (puck.y < ai.y - 0.05) {
+          // Move around behind puck instead of hitting own goal
+          tx = clamp(puck.x + (puck.x >= 0 ? -0.26 : 0.26), -0.78, 0.78);
+          ty = clamp(puck.y - 0.20, -ARENA.halfH + ARENA.malletR + 0.06, -0.40);
+          this.statusText = 'חוזר להגנה';
+        } else {
+          tx = puck.x + wobble;
+          ty = clamp(puck.y + 0.06, -ARENA.halfH + ARENA.malletR + 0.08, -ARENA.malletR - 0.06);
+          this.statusText = 'מתקרב לדיסקית';
+        }
       } else {
         tx = puck.x * 0.48 + wobble * 0.6;
         ty = -1.24;
@@ -428,7 +538,7 @@
     }
   }
 
-  // ENGINE 2: TACTICAL (ELO 1450) — Solid Crease Defender + Direct Strikes
+  // ENGINE 2: TACTICAL (ELO 1450) — Solid Crease Defender + Direct Strikes + Wall Clearance
   class TacticalAirHockeyAI {
     constructor() {
       this.id = 'tactical';
@@ -438,23 +548,25 @@
       this.statusText = 'מגן על השער';
     }
     computeTarget(dt, ai, puck, player) {
-      const maxSpd = 3.15;
-      let tx = 0, ty = -1.28;
+      const maxSpd = 3.20;
+      const wallFix = resolveAiWallAndCorner(ai, puck, maxSpd);
+      if (wallFix) {
+        this.statusText = wallFix.status;
+        return { tx: wallFix.tx, ty: wallFix.ty, maxSpd: wallFix.maxSpd };
+      }
 
+      let tx = 0, ty = -1.28;
       if (puck.y < -0.04) {
-        // If puck is stuck behind AI mallet, move around it first to avoid own-goal!
         if (puck.y < ai.y - 0.04) {
           tx = puck.x + (puck.x > 0 ? -0.26 : 0.26);
           ty = clamp(puck.y - 0.18, -ARENA.halfH + ARENA.malletR + 0.05, -0.4);
           this.statusText = 'חוזר להגנה';
         } else {
-          // Strike cleanly toward player's goal
           tx = puck.x + (puck.x > 0 ? -0.04 : 0.04);
-          ty = clamp(puck.y + 0.05, -ARENA.halfH + ARENA.malletR + 0.10, -ARENA.malletR - 0.04);
+          ty = clamp(puck.y + 0.08, -ARENA.halfH + ARENA.malletR + 0.10, -ARENA.malletR - 0.04);
           this.statusText = 'תוקף לשער!';
         }
       } else if (puck.vy < -0.4) {
-        // Track incoming puck onto defensive crease
         const predX = predictPuckXAtY(puck, -1.26, 1);
         tx = clamp(predX, -ARENA.goalHalfW - 0.18, ARENA.goalHalfW + 0.18);
         ty = -1.26;
@@ -468,7 +580,7 @@
     }
   }
 
-  // ENGINE 3: MASTER (ELO 2050) — Wall-Bounce Predictor + Angled Corner Strikes
+  // ENGINE 3: MASTER (ELO 2050) — Wall-Bounce Predictor + Angled Corner Strikes + Smart Wall Scoop
   class MasterAirHockeyAI {
     constructor() {
       this.id = 'master';
@@ -479,23 +591,25 @@
     }
     computeTarget(dt, ai, puck, player) {
       const maxSpd = 4.45;
-      let tx = 0, ty = -1.26;
+      const wallFix = resolveAiWallAndCorner(ai, puck, maxSpd);
+      if (wallFix) {
+        this.statusText = wallFix.status;
+        return { tx: wallFix.tx, ty: wallFix.ty, maxSpd: wallFix.maxSpd };
+      }
 
+      let tx = 0, ty = -1.26;
       const puckBehind = puck.y < ai.y - 0.03;
       if (puck.y < 0.02) {
         if (puckBehind) {
-          // Smart recovery around puck without bumping it into own net
           const sideSign = puck.x >= 0 ? -1 : 1;
           tx = clamp(puck.x + sideSign * 0.28, -ARENA.halfW + ARENA.malletR + 0.05, ARENA.halfW - ARENA.malletR - 0.05);
           ty = -ARENA.halfH + ARENA.malletR + 0.06;
           this.statusText = 'חסימה מהירה!';
         } else {
-          // Aim away from player's mallet toward open goal corner!
           const openCornerX = player.x > 0 ? -0.24 : 0.24;
           const dx = openCornerX - puck.x;
           const dy = ARENA.halfH - puck.y;
           const len = Math.hypot(dx, dy) || 1;
-          // Offset strike point slightly behind puck along desired shot line
           tx = puck.x - (dx / len) * 0.075;
           ty = puck.y - (dy / len) * 0.065;
           this.statusText = 'יריית זווית חדה! ⚡';
@@ -514,7 +628,7 @@
     }
   }
 
-  // ENGINE 4: GRANDMASTER (ELO 2550) — Multi-Bounce Raycast + Gap-Targeting Bank Shots + Power Smashes
+  // ENGINE 4: GRANDMASTER (ELO 2550) — Multi-Bounce Raycast + Bank Shots + Power Smashes + Corner Mastery
   class GrandmasterAirHockeyAI {
     constructor() {
       this.id = 'grandmaster';
@@ -525,22 +639,25 @@
     }
     computeTarget(dt, ai, puck, player) {
       const maxSpd = 5.90;
+      const wallFix = resolveAiWallAndCorner(ai, puck, maxSpd);
+      if (wallFix) {
+        this.statusText = wallFix.status;
+        return { tx: wallFix.tx, ty: wallFix.ty, maxSpd: wallFix.maxSpd };
+      }
+
       let tx = 0, ty = -1.28;
       const puckSpd = Math.hypot(puck.vx, puck.vy);
       const puckBehind = puck.y < ai.y - 0.02;
 
       if (puck.y < 0.06) {
         if (puckBehind) {
-          // Emergency clean behind-the-puck wrap to guard goal line!
           const guardX = clamp(puck.x * 0.7, -ARENA.goalHalfW, ARENA.goalHalfW);
           tx = Math.abs(puck.x - guardX) < 0.18 ? (puck.x >= 0 ? puck.x - 0.25 : puck.x + 0.25) : guardX;
           ty = -ARENA.halfH + ARENA.malletR + 0.05;
           this.statusText = 'הצלה על קו השער!';
         } else {
-          // Choose either direct open corner OR crisp side-wall bank shot if player blocks center!
           let targetGoalX = player.x >= 0 ? -0.27 : 0.27;
           if (Math.abs(player.x - targetGoalX) < 0.26) {
-            // Bank off opposite side wall!
             targetGoalX = player.x >= 0 ? -1.45 : 1.45;
           }
           const predY = clamp(puck.y + puck.vy * 0.055, -ARENA.halfH + ARENA.malletR + 0.08, -ARENA.malletR - 0.03);
@@ -551,7 +668,6 @@
           const distToPuck = Math.hypot(ai.x - predX, ai.y - predY);
 
           if (distToPuck < 0.34) {
-            // Explosive follow-through smash!
             tx = predX + (dx / len) * 0.14;
             ty = predY + (dy / len) * 0.14;
             this.statusText = 'סמאש רב-אמן! 🔥';
@@ -562,14 +678,12 @@
           }
         }
       } else if (puck.vy < -0.15) {
-        // Multi-bounce analytic intercept directly on optimal crease arc
         const interceptY = puckSpd > 3.6 ? -1.30 : -1.16;
         const predX = predictPuckXAtY(puck, interceptY, 4);
         tx = clamp(predX, -ARENA.goalHalfW - 0.26, ARENA.goalHalfW + 0.26);
         ty = interceptY;
         this.statusText = 'חוסם מסלול מדויק';
       } else {
-        // Active shadowing ready to pounce
         tx = clamp(puck.x * 0.58, -0.42, 0.42);
         ty = -1.18;
         this.statusText = 'נעול על המטרה';
@@ -621,9 +735,9 @@
     eventLog: [],
 
     // Entities in logical arena space
-    puck: { x: 0, y: 0.35, vx: 0, vy: 0, trail: [], stuckTime: 0 },
-    p1: { x: 0, y: 1.18, tx: 0, ty: 1.18, vx: 0, vy: 0, pointerId: null, recoil: 0 },
-    p2: { x: 0, y: -1.18, tx: 0, ty: -1.18, vx: 0, vy: 0, pointerId: null, recoil: 0 },
+    puck: { x: 0, y: 0.35, vx: 0, vy: 0, trail: [], stuckTime: 0, anchorX: 0, anchorY: 0.35 },
+    p1: { x: 0, y: 1.18, tx: 0, ty: 1.18, vx: 0, vy: 0, pointerId: null, recoil: 0, hitFxCd: 0, retreatTimer: 0 },
+    p2: { x: 0, y: -1.18, tx: 0, ty: -1.18, vx: 0, vy: 0, pointerId: null, recoil: 0, hitFxCd: 0, retreatTimer: 0 },
 
     // Goal pause & visual FX
     goalPauseTimer: 0,
@@ -754,9 +868,11 @@
     state.puck.vy = 0;
     state.puck.trail = [];
     state.puck.stuckTime = 0;
+    state.puck.anchorX = state.puck.x;
+    state.puck.anchorY = state.puck.y;
 
-    state.p1.x = 0; state.p1.y = 1.18; state.p1.tx = 0; state.p1.ty = 1.18; state.p1.vx = 0; state.p1.vy = 0;
-    state.p2.x = 0; state.p2.y = -1.18; state.p2.tx = 0; state.p2.ty = -1.18; state.p2.vx = 0; state.p2.vy = 0;
+    state.p1.x = 0; state.p1.y = 1.18; state.p1.tx = 0; state.p1.ty = 1.18; state.p1.vx = 0; state.p1.vy = 0; state.p1.hitFxCd = 0; state.p1.retreatTimer = 0;
+    state.p2.x = 0; state.p2.y = -1.18; state.p2.tx = 0; state.p2.ty = -1.18; state.p2.vx = 0; state.p2.vy = 0; state.p2.hitFxCd = 0; state.p2.retreatTimer = 0;
   }
 
   function startNewMatch() {
@@ -882,6 +998,9 @@
     state.shake = Math.max(0, state.shake - dt * 3.4);
     state.p1.recoil = Math.max(0, state.p1.recoil - dt * 7);
     state.p2.recoil = Math.max(0, state.p2.recoil - dt * 7);
+    state.p1.hitFxCd = Math.max(0, state.p1.hitFxCd - dt);
+    state.p2.hitFxCd = Math.max(0, state.p2.hitFxCd - dt);
+    state.p2.retreatTimer = Math.max(0, state.p2.retreatTimer - dt);
 
     // Particles & ripples always update smoothly
     for (let i = state.sparks.length - 1; i >= 0; i--) {
@@ -979,7 +1098,10 @@
       pk.x += pk.vx * h;
       pk.y += pk.vy * h;
 
-      // Mallet-to-Puck Elastic Collisions (both mallets)
+      const limX = ARENA.halfW - ARENA.puckR;
+      const limY = ARENA.halfH - ARENA.puckR;
+
+      // Mallet-to-Puck Elastic Collisions (with Anti-Pinch Wall Squeeze Release & FX Cooldown!)
       for (const [m, isP1] of [[p1, true], [p2, false]]) {
         const dx = pk.x - m.x;
         const dy = pk.y - m.y;
@@ -989,76 +1111,113 @@
         if (dist < minDist && dist > 1e-5) {
           const nx = dx / dist;
           const ny = dy / dist;
-          // Push puck cleanly outside mallet
-          pk.x = m.x + nx * (minDist + 0.002);
-          pk.y = m.y + ny * (minDist + 0.002);
+          const targetPkX = m.x + nx * (minDist + 0.002);
+          const targetPkY = m.y + ny * (minDist + 0.002);
 
-          // Track player save if deflecting a fast shot aimed near bottom goal!
-          if (isP1 && pk.vy > 1.8 && pk.y > 0.72 && Math.abs(pk.x) < ARENA.goalHalfW + 0.25) {
-            state.p1Saves++;
-          }
+          const inGoalMouthTest = Math.abs(targetPkX) < (ARENA.goalHalfW - ARENA.puckR * 0.28);
+          const pinchLeft = targetPkX < -limX;
+          const pinchRight = targetPkX > limX;
+          const pinchTop = !inGoalMouthTest && targetPkY < -limY;
+          const pinchBot = !inGoalMouthTest && targetPkY > limY;
+          const isWallPinched = pinchLeft || pinchRight || pinchTop || pinchBot;
 
-          // Relative velocity along contact normal
-          const rvx = pk.vx - m.vx;
-          const rvy = pk.vy - m.vy;
-          const velAlongNormal = rvx * nx + rvy * ny;
+          if (isWallPinched) {
+            // PINCH RELEASE: puck is squeezed between mallet & rail!
+            // Keep puck cleanly inside table, push mallet back, and pop puck INWARD along the rail!
+            pk.x = clamp(targetPkX, -limX + 0.004, limX - 0.004);
+            pk.y = inGoalMouthTest ? targetPkY : clamp(targetPkY, -limY + 0.004, limY - 0.004);
+            const sepDx = m.x - pk.x;
+            const sepDy = m.y - pk.y;
+            const sepD = Math.hypot(sepDx, sepDy) || 1;
+            if (sepD < minDist) {
+              m.x = clamp(pk.x + (sepDx / sepD) * (minDist + 0.008), minX, maxX);
+              m.y = isP1
+                ? clamp(pk.y + (sepDy / sepD) * (minDist + 0.008), ARENA.malletR + 0.02, ARENA.halfH - ARENA.malletR)
+                : clamp(pk.y + (sepDy / sepD) * (minDist + 0.008), -ARENA.halfH + ARENA.malletR, -ARENA.malletR - 0.02);
+            }
+            const inX = pinchLeft ? 1 : (pinchRight ? -1 : -Math.sign(pk.x || 1) * 0.45);
+            const inY = pinchTop ? 1 : (pinchBot ? -1 : (isP1 ? -0.9 : 0.9));
+            const inLen = Math.hypot(inX, inY) || 1;
+            pk.vx = (inX / inLen) * 2.35;
+            pk.vy = (inY / inLen) * 2.35;
+            if (!isP1 && state.mode === 'ai') m.retreatTimer = 0.32;
 
-          if (velAlongNormal < 0) {
-            const rest = 0.90;
-            // Heavy mallet (mass >> puck): puck rebounds + absorbs mallet swing velocity!
-            const impulse = -(1 + rest) * velAlongNormal;
-            pk.vx += nx * impulse + m.vx * 0.24;
-            pk.vy += ny * impulse + m.vy * 0.24;
+            if (m.hitFxCd <= 0) {
+              m.hitFxCd = 0.075;
+              m.recoil = 0.7;
+              sound.playWallHit(0.7, clamp(pk.x / ARENA.halfW, -0.85, 0.85));
+              addSparks(pk.x, pk.y, '#e5be72', 7, 0.75);
+              addRipple(pk.x, pk.y, '#e5be72', 0.24);
+            }
+          } else {
+            // Normal crisp open-rink elastic strike
+            pk.x = targetPkX;
+            pk.y = targetPkY;
 
-            // Ensure minimum lively bounce off a stationary or tapping mallet
-            const newSpd = Math.hypot(pk.vx, pk.vy);
-            if (newSpd < 1.15) {
-              pk.vx = nx * 1.25;
-              pk.vy = ny * 1.25;
-            } else if (newSpd > maxPuckSpeed) {
-              const sc = maxPuckSpeed / newSpd;
-              pk.vx *= sc;
-              pk.vy *= sc;
+            if (isP1 && pk.vy > 1.8 && pk.y > 0.72 && Math.abs(pk.x) < ARENA.goalHalfW + 0.25) {
+              state.p1Saves++;
             }
 
-            const finalSpd = Math.hypot(pk.vx, pk.vy);
-            const kmh = finalSpd * 24.5;
-            state.lastKmh = kmh;
-            if (kmh > state.maxKmhMatch) state.maxKmhMatch = kmh;
+            const rvx = pk.vx - m.vx;
+            const rvy = pk.vy - m.vy;
+            const velAlongNormal = rvx * nx + rvy * ny;
 
-            const isSmash = finalSpd > 3.9 * speedMult;
-            if (isP1 && isSmash) state.p1Smashes++;
-            m.recoil = 1.0;
-            if (isSmash) state.shake = Math.min(0.65, finalSpd * 0.11);
+            if (velAlongNormal < 0) {
+              const rest = 0.90;
+              const impulse = -(1 + rest) * velAlongNormal;
+              pk.vx += nx * impulse + m.vx * 0.24;
+              pk.vy += ny * impulse + m.vy * 0.24;
 
-            const hitInt = clamp(finalSpd / (4.6 * speedMult), 0.2, 1.0);
-            sound.playMalletHit(hitInt, clamp(pk.x / ARENA.halfW, -0.85, 0.85), isSmash);
-            const col = isSmash ? '#fbbf24' : (isP1 ? '#f87171' : '#38bdf8');
-            addSparks(m.x + nx * ARENA.malletR, m.y + ny * ARENA.malletR, col, isSmash ? 18 : 9, isSmash ? 1.25 : 0.85);
-            addRipple(pk.x, pk.y, col, isSmash ? 0.36 : 0.22);
+              const newSpd = Math.hypot(pk.vx, pk.vy);
+              if (newSpd < 1.15) {
+                pk.vx = nx * 1.25;
+                pk.vy = ny * 1.25;
+              } else if (newSpd > maxPuckSpeed) {
+                const sc = maxPuckSpeed / newSpd;
+                pk.vx *= sc;
+                pk.vy *= sc;
+              }
+
+              const finalSpd = Math.hypot(pk.vx, pk.vy);
+              const kmh = finalSpd * 24.5;
+              state.lastKmh = kmh;
+              if (kmh > state.maxKmhMatch) state.maxKmhMatch = kmh;
+
+              if (m.hitFxCd <= 0) {
+                m.hitFxCd = 0.055;
+                const isSmash = finalSpd > 3.9 * speedMult;
+                if (isP1 && isSmash) state.p1Smashes++;
+                m.recoil = 1.0;
+                if (isSmash) state.shake = Math.min(0.65, finalSpd * 0.11);
+
+                const hitInt = clamp(finalSpd / (4.6 * speedMult), 0.2, 1.0);
+                sound.playMalletHit(hitInt, clamp(pk.x / ARENA.halfW, -0.85, 0.85), isSmash);
+                const col = isSmash ? '#fbbf24' : (isP1 ? '#f87171' : '#38bdf8');
+                addSparks(m.x + nx * ARENA.malletR, m.y + ny * ARENA.malletR, col, isSmash ? 16 : 8, isSmash ? 1.25 : 0.85);
+                addRipple(pk.x, pk.y, col, isSmash ? 0.36 : 0.22);
+              }
+            }
           }
         }
       }
 
       // Left & Right Wall Collisions
-      const limX = ARENA.halfW - ARENA.puckR;
       if (pk.x < -limX) {
         pk.x = -limX;
         pk.vx = Math.abs(pk.vx) * 0.92;
         const spd = Math.hypot(pk.vx, pk.vy);
         sound.playWallHit(clamp(spd / 4.2, 0.15, 1.0), -0.8);
-        addSparks(-ARENA.halfW + 0.02, pk.y, '#e5be72', 6, 0.65);
+        if (spd > 0.7) addSparks(-ARENA.halfW + 0.02, pk.y, '#e5be72', 5, 0.65);
       } else if (pk.x > limX) {
         pk.x = limX;
         pk.vx = -Math.abs(pk.vx) * 0.92;
         const spd = Math.hypot(pk.vx, pk.vy);
         sound.playWallHit(clamp(spd / 4.2, 0.15, 1.0), 0.8);
-        addSparks(ARENA.halfW - 0.02, pk.y, '#e5be72', 6, 0.65);
+        if (spd > 0.7) addSparks(ARENA.halfW - 0.02, pk.y, '#e5be72', 5, 0.65);
       }
 
       // Top & Bottom Wall Collisions + Goal Pocket Detection!
       const inGoalMouth = Math.abs(pk.x) < (ARENA.goalHalfW - ARENA.puckR * 0.28);
-      const limY = ARENA.halfH - ARENA.puckR;
 
       if (pk.y < -limY) {
         if (inGoalMouth) {
@@ -1071,7 +1230,7 @@
           pk.vy = Math.abs(pk.vy) * 0.92;
           const spd = Math.hypot(pk.vx, pk.vy);
           sound.playWallHit(clamp(spd / 4.2, 0.15, 1.0), clamp(pk.x, -0.8, 0.8));
-          addSparks(pk.x, -ARENA.halfH + 0.02, '#e5be72', 6, 0.65);
+          if (spd > 0.7) addSparks(pk.x, -ARENA.halfH + 0.02, '#e5be72', 5, 0.65);
         }
       } else if (pk.y > limY) {
         if (inGoalMouth) {
@@ -1084,7 +1243,37 @@
           pk.vy = -Math.abs(pk.vy) * 0.92;
           const spd = Math.hypot(pk.vx, pk.vy);
           sound.playWallHit(clamp(spd / 4.2, 0.15, 1.0), clamp(pk.x, -0.8, 0.8));
-          addSparks(pk.x, ARENA.halfH - 0.02, '#e5be72', 6, 0.65);
+          if (spd > 0.7) addSparks(pk.x, ARENA.halfH - 0.02, '#e5be72', 5, 0.65);
+        }
+      }
+
+      // 4 Rounded Tournament Corner Bumpers (physically prevents puck from EVER wedging into a 90° corner!)
+      const cR = ARENA.cornerR;
+      const cInnerX = ARENA.halfW - cR;
+      const cInnerY = ARENA.halfH - cR;
+      if (Math.abs(pk.x) > cInnerX && Math.abs(pk.y) > cInnerY) {
+        const cx = Math.sign(pk.x) * cInnerX;
+        const cy = Math.sign(pk.y) * cInnerY;
+        const cdx = pk.x - cx;
+        const cdy = pk.y - cy;
+        const cDist = Math.hypot(cdx, cdy);
+        const maxR = cR - ARENA.puckR;
+        if (cDist > maxR && cDist > 1e-5) {
+          const nx = -cdx / cDist; // Inward normal pointing into the rink
+          const ny = -cdy / cDist;
+          pk.x = cx - nx * maxR;
+          pk.y = cy - ny * maxR;
+          const dot = pk.vx * nx + pk.vy * ny;
+          if (dot < 0) {
+            pk.vx -= 1.92 * dot * nx;
+            pk.vy -= 1.92 * dot * ny;
+          }
+          // Gentle corner kick if rolling slowly into the arc
+          if (Math.hypot(pk.vx, pk.vy) < 0.75) {
+            pk.vx += nx * 0.95;
+            pk.vy += ny * 0.95;
+          }
+          sound.playWallHit(0.55, clamp(pk.x, -0.8, 0.8));
         }
       }
 
@@ -1103,23 +1292,34 @@
               pk.vx -= 1.85 * dot * nx;
               pk.vy -= 1.85 * dot * ny;
               sound.playWallHit(0.75, clamp(gx, -0.8, 0.8));
-              addSparks(gx, gy, '#f8de9d', 8, 0.85);
+              addSparks(gx, gy, '#f8de9d', 6, 0.8);
             }
           }
         }
       }
     }
 
-    // Anti-stuck corner recovery if puck stalls near a wall
+    // True Position-Based Anti-Stuck Air-Jet Recovery (catches jittery pinches & slow wall stalls!)
     const curSpd = Math.hypot(pk.vx, pk.vy);
-    if (curSpd < 0.14 && Math.abs(pk.x) > 0.78 && Math.abs(pk.y) > 1.32) {
+    const movedFromAnchor = Math.hypot(pk.x - pk.anchorX, pk.y - pk.anchorY);
+    const nearAnyWall = Math.abs(pk.x) > 0.66 || Math.abs(pk.y) > 1.24;
+    if (movedFromAnchor < 0.13 && (nearAnyWall || (pk.y < -0.05 && curSpd < 0.25))) {
       pk.stuckTime += dt;
-      if (pk.stuckTime > 0.75) {
-        pk.vx += -Math.sign(pk.x) * 1.1;
-        pk.vy += -Math.sign(pk.y) * 1.1;
+      const limitSec = nearAnyWall ? 0.52 : 1.05;
+      if (pk.stuckTime > limitSec) {
+        const pushX = -Math.sign(pk.x || (Math.random() - 0.5)) * (Math.abs(pk.x) > 0.5 ? 1.85 : 0.75);
+        const pushY = pk.y < 0 ? 1.95 : -1.95;
+        pk.vx = pushX;
+        pk.vy = pushY;
         pk.stuckTime = 0;
+        pk.anchorX = pk.x;
+        pk.anchorY = pk.y;
+        if (state.mode === 'ai' && pk.y < 0) p2.retreatTimer = 0.28;
+        addRipple(pk.x, pk.y, '#e5be72', 0.28);
       }
     } else {
+      pk.anchorX = pk.x;
+      pk.anchorY = pk.y;
       pk.stuckTime = 0;
     }
 
@@ -1303,6 +1503,29 @@
         ctx.fill();
       }
     }
+
+    // 6b. Visual 4 Tournament Rounded Corner Bumper Arcs (matches exact physics cornerR!)
+    ctx.save();
+    ctx.strokeStyle = th.lineStrong;
+    ctx.globalAlpha = 0.42;
+    ctx.lineWidth = 2.0;
+    const cr = ARENA.cornerR;
+    const cornersSpec = [
+      [-ARENA.halfW + cr, -ARENA.halfH + cr, Math.PI, Math.PI * 1.5],
+      [ ARENA.halfW - cr, -ARENA.halfH + cr, Math.PI * 1.5, Math.PI * 2.0],
+      [ ARENA.halfW - cr,  ARENA.halfH - cr, 0, Math.PI * 0.5],
+      [-ARENA.halfW + cr,  ARENA.halfH - cr, Math.PI * 0.5, Math.PI]
+    ];
+    for (const [ccx, ccy, a0, a1] of cornersSpec) {
+      ctx.beginPath();
+      for (let k = 0; k <= 10; k++) {
+        const ang = a0 + (a1 - a0) * (k / 10);
+        const pt = projectArena(ccx + Math.cos(ang) * cr, ccy + Math.sin(ang) * cr);
+        if (k === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // 7. Tournament Rink Markings (Center Line, Face-Off Circle, Both Goal Creases)
     const cL = projectArena(-ARENA.halfW, 0), cR = projectArena(ARENA.halfW, 0);
