@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-29T14:18:36Z",
+  "updatedAt": "2026-12-29T16:15:11Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -24,12 +24,27 @@
       "description": "רברסי (Othello) בתלת-ממד עם אבני שיש וזהב ב-9 זוויות היפוך, צלילי עץ ושיש מוזרמים ואופליין, ממשק שחמט מלכותי, מד יתרון חי, 4 מנועי AI נפרדים ו-2 שחקנים.",
       "descriptionEn": "Royal 3D Reversi (Othello) with 9-angle raytraced flipping marble discs, streamed & offline SFX, chess-style UI with live eval bar, 4 dedicated AI engines & 2-Player.",
       "category": "לוח 3D",
-      "version": "1.3.0",
+      "version": "1.2.0",
       "sizeMb": 0.29,
       "orientation": "portrait",
       "coverUrl": "games/reversi-3d/cover.png",
       "playUrl": "games/reversi-3d/index.html",
       "offlineZipUrl": "games/reversi-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "mancala-3d",
+      "title": "מנקלה 3D מלכותי",
+      "titleEn": "Royal Mancala 3D",
+      "description": "מנקלה (Kalah) בלוח עץ מגולף בתלת-ממד עם אבני קריסטל מרונדרות, קשתות זריעה, צלילי עץ ואבן מוזרמים ואופליין, ממשק שחמט, מד יתרון חי, 4 מנועי AI נפרדים ומצב מפולת.",
+      "descriptionEn": "Royal 3D carved-wood Mancala with raytraced crystal gems, parabolic sowing arcs, streamed & offline SFX, chess-style UI with live eval bar, 4 AI engines & Avalanche mode.",
+      "category": "לוח 3D",
+      "version": "1.0.0",
+      "sizeMb": 0.26,
+      "orientation": "portrait",
+      "coverUrl": "games/mancala-3d/cover.png",
+      "playUrl": "games/mancala-3d/index.html",
+      "offlineZipUrl": "games/mancala-3d/bundle.zip",
       "featured": true
     }
   ]
