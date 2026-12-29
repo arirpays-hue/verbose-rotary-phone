@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>Neon Table Tennis 3D — OmniBeat Games</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; font-family: system-ui, -apple-system, sans-serif; color: #fff; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #hud {
+    position: fixed; top: env(safe-area-inset-top, 12px); left: 0; right: 0;
+    display: flex; justify-content: center; gap: 18px; pointer-events: none; padding-top: 12px; z-index: 10;
+  }
+  .pill {
+    background: rgba(11, 18, 32, 0.78); border: 1px solid rgba(99, 211, 255, 0.35);
+    backdrop-filter: blur(8px); border-radius: 999px; padding: 6px 16px;
+    font-size: 14px; font-weight: 800; letter-spacing: 0.4px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  }
+  .pill span { color: #38e8ff; }
+  .pill.ai span { color: #ff5ca8; }
+  #overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(20,34,62,0.88), rgba(6,9,18,0.95));
+    z-index: 20; padding: 24px; text-align: center; gap: 16px;
+  }
+  #overlay.hidden { display: none; }
+  h1 { font-size: 28px; font-weight: 900; background: linear-gradient(90deg, #38e8ff, #a78bfa, #ff5ca8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  p { color: #9fb3cf; font-size: 14px; max-width: 310px; line-height: 1.5; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    border: 0; border-radius: 999px; padding: 13px 28px; font-size: 15px; font-weight: 800; cursor: pointer;
+    background: linear-gradient(135deg, #38e8ff, #6366f1); color: #050a14;
+    box-shadow: 0 10px 26px rgba(56, 232, 255, 0.32); transition: transform 0.12s;
+  }
+  .btn:active { transform: scale(0.96); }
+  .diff-btn {
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #dbeafe;
+    border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .diff-btn.active { background: #38e8ff; color: #06101d; border-color: #38e8ff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="pill">אתה: <span id="pScore">0</span></div>
+  <div class="pill">רצף: <span id="rally">0</span></div>
+  <div class="pill ai">AI: <span id="aiScore">0</span></div>
+</div>
+<div id="overlay">
+  <h1 id="ovTitle">פינג-פונג ניאון 3D</h1>
+  <p id="ovSub">גרור את האצבע על המסך כדי להזיז את המחבט ולהכות בכדור עם ספין. הראשון ל-11 נקודות מנצח!</p>
+  <div class="row">
+    <button class="diff-btn" data-d="0.065">קל</button>
+    <button class="diff-btn active" data-d="0.105">בינוני</button>
+    <button class="diff-btn" data-d="0.155">מקצוען</button>
+  </div>
+  <button class="btn" id="startBtn">התחל משחק</button>
+</div>
+<script>
+(function(){
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const pScoreEl = document.getElementById('pScore');
+  const aiScoreEl = document.getElementById('aiScore');
+  const rallyEl = document.getElementById('rally');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovSub = document.getElementById('ovSub');
+  const startBtn = document.getElementById('startBtn');
+
+  let W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let aiSpeed = 0.105;
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      aiSpeed = parseFloat(b.dataset.d);
+    });
+  });
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  let audioCtx = null;
+  function beep(freq, dur, vol = 0.12) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  let running = false;
+  let pScore = 0, aiScore = 0, rally = 0, bestRally = 0;
+  let px = 0, targetPx = 0, prevPx = 0, aix = 0;
+  let bx = 0, by = 0, bvx = 0, bvy = 0, bspin = 0;
+  let trail = [], sparks = [];
+
+  function resetBall(towardsPlayer) {
+    bx = 0; by = 0;
+    bvx = (Math.random() - 0.5) * 0.018;
+    bvy = towardsPlayer ? 0.016 : -0.016;
+    bspin = 0;
+    trail = [];
+  }
+
+  function startGame() {
+    pScore = 0; aiScore = 0; rally = 0; bestRally = 0;
+    px = 0; targetPx = 0; aix = 0;
+    pScoreEl.textContent = '0'; aiScoreEl.textContent = '0'; rallyEl.textContent = '0';
+    resetBall(true);
+    running = true;
+    overlay.classList.add('hidden');
+    beep(520, 0.12);
+  }
+  startBtn.addEventListener('click', startGame);
+
+  function setPointer(clientX) {
+    const norm = ((clientX / Math.max(1, W)) - 0.5) * 2.1;
+    targetPx = Math.max(-0.84, Math.min(0.84, norm));
+  }
+  canvas.addEventListener('pointerdown', e => setPointer(e.clientX));
+  canvas.addEventListener('pointermove', e => setPointer(e.clientX));
+
+  function spawnSparks(x, y, color) {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4.5;
+      sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color });
+    }
+  }
+
+  // Perspective projection from table coords (tx in [-1,1], ty in [-1,1]) to screen
+  function proj(tx, ty) {
+    const t = (ty + 1) * 0.5; // 0 = far AI end, 1 = near player end
+    const topY = H * 0.15, botY = H * 0.87;
+    const persp = 0.54 + t * 0.46;
+    const tableHalfW = Math.min(W * 0.45, 240) * persp;
+    return {
+      x: W * 0.5 + tx * tableHalfW,
+      y: topY + (botY - topY) * Math.pow(t, 1.18),
+      s: persp
+    };
+  }
+
+  function update() {
+    if (!running) return;
+    prevPx = px;
+    px += (targetPx - px) * 0.34;
+    const pVel = px - prevPx;
+
+    // Smart AI tracking
+    const aim = bvy < 0 ? bx + bvx * 6 : bx * 0.35;
+    aix += (Math.max(-0.82, Math.min(0.82, aim)) - aix) * aiSpeed;
+
+    bx += bvx + bspin * 0.0025;
+    by += bvy;
+    bspin *= 0.985;
+
+    if (bx < -0.94) { bx = -0.94; bvx = Math.abs(bvx); beep(280, 0.05, 0.06); }
+    if (bx > 0.94) { bx = 0.94; bvx = -Math.abs(bvx); beep(280, 0.05, 0.06); }
+
+    // Player paddle collision (near end y ~ 0.92)
+    if (bvy > 0 && by >= 0.88 && by <= 0.98 && Math.abs(bx - px) <= 0.27) {
+      by = 0.88;
+      const offset = (bx - px) / 0.27;
+      const speed = Math.min(0.036, Math.abs(bvy) * 1.055 + 0.0012);
+      bvy = -speed;
+      bvx = offset * 0.025 + pVel * 0.45;
+      bspin = Math.max(-1.6, Math.min(1.6, pVel * 8));
+      rally++; bestRally = Math.max(bestRally, rally);
+      rallyEl.textContent = String(rally);
+      const pt = proj(bx, by);
+      spawnSparks(pt.x, pt.y, '#38e8ff');
+      beep(620 + Math.min(360, rally * 18), 0.07);
+      try { if (window.OmniBeatGameBridge) window.OmniBeatGameBridge.vibrate(14); } catch(e){}
+    }
+
+    // AI paddle collision (far end y ~ -0.92)
+    if (bvy < 0 && by <= -0.88 && by >= -0.98 && Math.abs(bx - aix) <= 0.27) {
+      by = -0.88;
+      const offset = (bx - aix) / 0.27;
+      const speed = Math.min(0.035, Math.abs(bvy) * 1.04 + 0.0009);
+      bvy = speed;
+      bvx = offset * 0.022;
+      rally++; bestRally = Math.max(bestRally, rally);
+      rallyEl.textContent = String(rally);
+      const pt = proj(bx, by);
+      spawnSparks(pt.x, pt.y, '#ff5ca8');
+      beep(440, 0.06);
+    }
+
+    if (by > 1.12) {
+      aiScore++; aiScoreEl.textContent = String(aiScore);
+      rally = 0; rallyEl.textContent = '0';
+      beep(190, 0.18, 0.14);
+      checkEnd() || resetBall(true);
+    } else if (by < -1.12) {
+      pScore++; pScoreEl.textContent = String(pScore);
+      rally = 0; rallyEl.textContent = '0';
+      beep(820, 0.16, 0.14);
+      try { if (window.OmniBeatGameBridge) window.OmniBeatGameBridge.saveBestScore(pScore * 100 + bestRally * 10); } catch(e){}
+      checkEnd() || resetBall(false);
+    }
+
+    trail.push({ x: bx, y: by });
+    if (trail.length > 14) trail.shift();
+  }
+
+  function checkEnd() {
+    if (pScore >= 11 || aiScore >= 11) {
+      running = false;
+      const won = pScore > aiScore;
+      const finalScore = pScore * 100 + bestRally * 15 + (won ? 500 : 0);
+      try { if (window.OmniBeatGameBridge) window.OmniBeatGameBridge.saveBestScore(finalScore); } catch(e){}
+      ovTitle.textContent = won ? 'ניצחת את המשחק!' : 'הפעם ה-AI ניצח';
+      ovSub.textContent = `תוצאה: ${pScore} - ${aiScore} • רצף שיא: ${bestRally} חבטות • ניקוד: ${finalScore}`;
+      startBtn.textContent = 'שחק שוב';
+      overlay.classList.remove('hidden');
+      return true;
+    }
+    return false;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createRadialGradient(W*0.5, H*0.42, 30, W*0.5, H*0.5, Math.max(W, H)*0.75);
+    bg.addColorStop(0, '#13223e'); bg.addColorStop(1, '#050912');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    // 3D Table Surface
+    const tl = proj(-1, -1), tr = proj(1, -1), br = proj(1, 1), bl = proj(-1, 1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y);
+    ctx.closePath();
+    const tGrad = ctx.createLinearGradient(0, tl.y, 0, bl.y);
+    tGrad.addColorStop(0, '#0a2744'); tGrad.addColorStop(0.5, '#0f385c'); tGrad.addColorStop(1, '#09223a');
+    ctx.fillStyle = tGrad; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(56, 232, 255, 0.72)'; ctx.stroke();
+
+    // Center line & Net
+    const cmTop = proj(0, -1), cmBot = proj(0, 1);
+    ctx.beginPath(); ctx.moveTo(cmTop.x, cmTop.y); ctx.lineTo(cmBot.x, cmBot.y);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2; ctx.stroke();
+
+    const netL = proj(-1.04, 0), netR = proj(1.04, 0);
+    ctx.beginPath(); ctx.moveTo(netL.x, netL.y); ctx.lineTo(netR.x, netR.y);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+
+    // Draw Paddle helper
+    function drawPaddle(cx, cy, color, glow) {
+      const pL = proj(cx - 0.24, cy), pR = proj(cx + 0.24, cy);
+      ctx.save();
+      ctx.shadowColor = glow; ctx.shadowBlur = 18;
+      ctx.strokeStyle = color; ctx.lineWidth = 14 * pL.s; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * pL.s;
+      ctx.beginPath(); ctx.moveTo(pL.x + 6, pL.y - 2); ctx.lineTo(pR.x - 6, pR.y - 2); ctx.stroke();
+      ctx.restore();
+    }
+    drawPaddle(aix, -0.92, '#ff4d9e', '#ff4d9e');
+    drawPaddle(px, 0.92, '#38e8ff', '#38e8ff');
+
+    // Ball Trail & 3D Ball
+    for (let i = 0; i < trail.length; i++) {
+      const pt = proj(trail[i].x, trail[i].y);
+      const a = (i + 1) / trail.length;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y - 6 * pt.s, 7 * pt.s * a, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(56, 232, 255, ${a * 0.35})`;
+      ctx.fill();
+    }
+    const bp = proj(bx, by);
+    // Shadow
+    ctx.beginPath(); ctx.ellipse(bp.x, bp.y + 4, 10 * bp.s, 5 * bp.s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+    // Ball
+    const ballR = 11 * bp.s;
+    const bgBall = ctx.createRadialGradient(bp.x - ballR*0.3, bp.y - 8*bp.s - ballR*0.3, 1, bp.x, bp.y - 8*bp.s, ballR);
+    bgBall.addColorStop(0, '#ffffff'); bgBall.addColorStop(0.55, '#ffe066'); bgBall.addColorStop(1, '#f59e0b');
+    ctx.beginPath(); ctx.arc(bp.x, bp.y - 8 * bp.s, ballR, 0, Math.PI * 2);
+    ctx.fillStyle = bgBall; ctx.fill();
+
+    // Sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx; s.y += s.vy; s.life -= 0.04;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      ctx.globalAlpha = s.life;
+      ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 3 * s.life, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop() { update(); draw(); requestAnimationFrame(loop); }
+  loop();
+})();
+</script>
+</body>
+</html>
