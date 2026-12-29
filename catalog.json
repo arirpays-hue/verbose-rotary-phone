@@ -1,22 +1,7 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-29T17:14:32.473Z",
+  "updatedAt": "2026-12-29T16:56:56Z",
   "games": [
-    {
-      "id": "air-hockey-3d",
-      "title": "הוקי אוויר 3D מלכותי",
-      "titleEn": "Royal Air Hockey 3D",
-      "description": "הוקי אוויר בפרספקטיבת 3D עם ידיות ודיסקיות מרונדרות ב-PBR, פיזיקת 60FPS עם ריבאונד וסמאש אש, צלילים מוזרמים ואופליין, ממשק שחמט, 4 מנועי AI נפרדים ו-2 שחקנים במולטי-טאץ׳.",
-      "descriptionEn": "הוקי אוויר בפרספקטיבת 3D עם ידיות ודיסקיות מרונדרות ב-PBR, פיזיקת 60FPS עם ריבאונד וסמאש אש, צלילים מוזרמים ואופליין, ממשק שחמט, 4 מנועי AI נפרדים ו-2 שחקנים במולטי-טאץ׳.",
-      "category": "ספורט",
-      "version": "1.0.1",
-      "sizeMb": 0.41,
-      "orientation": "portrait",
-      "coverUrl": "games/air-hockey-3d/cover.png",
-      "playUrl": "games/air-hockey-3d/index.html",
-      "offlineZipUrl": "games/air-hockey-3d/bundle.zip",
-      "featured": true
-    },
     {
       "id": "neon-pong-3d",
       "title": "פינג-פונג 3D בחדר",
@@ -60,6 +45,21 @@
       "coverUrl": "games/mancala-3d/cover.png",
       "playUrl": "games/mancala-3d/index.html",
       "offlineZipUrl": "games/mancala-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "air-hockey-3d",
+      "title": "הוקי אוויר 3D מלכותי",
+      "titleEn": "Royal Air Hockey 3D",
+      "description": "הוקי אוויר בפרספקטיבת 3D עם ידיות ודיסקיות מרונדרות ב-PBR, פיזיקת 60FPS עם ריבאונד וסמאש אש, צלילים מוזרמים ואופליין, ממשק שחמט, 4 מנועי AI נפרדים ו-2 שחקנים במולטי-טאץ׳.",
+      "descriptionEn": "Royal 3D Air Hockey with PBR raytraced mallets & blazing pucks, 8-substep physics, streamed & offline SFX, chess-style UI with live momentum bar, 4 dedicated AI engines & Multi-Touch 2P.",
+      "category": "ספורט",
+      "version": "1.0.0",
+      "sizeMb": 0.15,
+      "orientation": "portrait",
+      "coverUrl": "games/air-hockey-3d/cover.png",
+      "playUrl": "games/air-hockey-3d/index.html",
+      "offlineZipUrl": "games/air-hockey-3d/bundle.zip",
       "featured": true
     }
   ]
