@@ -900,7 +900,7 @@
     theme: 'emerald',
     view3d: true,
     view3dFactor: 1.0,   // Smoothly animated 0..1
-    showFlipNumbers: true,
+    showLegalMoves: false,
 
     board: createInitialBoard(),
     turn: BLACK,
@@ -1312,10 +1312,12 @@
     dom.botPlayerCard.classList.toggle('active-turn', botTurn);
     dom.topPlayerCard.classList.toggle('active-turn', topTurn);
 
-    dom.botMovesBadge.textContent = botTurn ? `${state.legalMoves.length} מהלכים` : (state.gameOver ? 'סיום' : 'ממתין');
+    dom.botMovesBadge.textContent = botTurn
+      ? (state.showLegalMoves ? `${state.legalMoves.length} מהלכים` : 'תורך')
+      : (state.gameOver ? 'סיום' : 'ממתין');
     dom.botPlayerStatus.textContent = state.gameOver
       ? 'המשחק הסתיים'
-      : (botTurn ? 'תורך לשחק • הקש על משבצת מוארת' : 'ממתין למהלך היריב...');
+      : (botTurn ? 'תורך לשחק • בחר משבצת על הלוח' : 'ממתין למהלך היריב...');
 
     if (state.aiThinking && topTurn) {
       dom.topPlayerStatus.innerHTML = '<span>מחשב מהלך</span><span class="think-dots"><i></i><i></i><i></i></span>';
@@ -1465,7 +1467,7 @@
 
     // Which opponent pieces will flip if user hovers a legal cell?
     const previewFlipSet = new Set();
-    if (canInteract && state.hoverIdx >= 0 && legalMap.has(state.hoverIdx)) {
+    if (canInteract && state.showLegalMoves && state.hoverIdx >= 0 && legalMap.has(state.hoverIdx)) {
       for (const fi of legalMap.get(state.hoverIdx).flips) previewFlipSet.add(fi);
     }
 
@@ -1490,8 +1492,8 @@
           drawQuad(p0, p1, p2, p3, `rgba(248, 222, 157, ${pulse.toFixed(3)})`, '#f8de9d', 2.4);
         }
 
-        // Hover highlight on legal square
-        if (idx === state.hoverIdx && legalMap.has(idx)) {
+        // Hover highlight only when player explicitly turned on Show Moves
+        if (state.showLegalMoves && idx === state.hoverIdx && legalMap.has(idx)) {
           drawQuad(p0, p1, p2, p3, 'rgba(229, 190, 114, 0.26)', '#f8de9d', 2.0);
         }
       }
@@ -1535,14 +1537,15 @@
     }
     ctx.restore();
 
-    // 6. Legal Move Markers (Glowing 3D target dots + optional flip count "+3")
-    if (canInteract) {
+    // 6. Legal Move Markers — Hidden by default! Shown only if user toggles "הצג מהלכים" or requests AI Hint
+    if (canInteract && (state.showLegalMoves || state.hintIdx >= 0)) {
       for (const mv of state.legalMoves) {
+        const isHint = mv.idx === state.hintIdx;
+        if (!state.showLegalMoves && !isHint) continue;
         const r = mv.idx >> 3, c = mv.idx & 7;
         const cp = projectGrid(c + 0.5, r + 0.5);
-        const isHint = mv.idx === state.hintIdx;
         const isHover = mv.idx === state.hoverIdx;
-        const rad = cp.scale * (isHint ? 0.27 : (state.showFlipNumbers ? 0.23 : 0.16));
+        const rad = cp.scale * (isHint ? 0.27 : 0.23);
 
         ctx.save();
         ctx.fillStyle = isHint
@@ -1555,13 +1558,11 @@
         ctx.fill();
         ctx.stroke();
 
-        if (state.showFlipNumbers || isHint || isHover) {
-          ctx.fillStyle = isHint ? '#141008' : '#fef3c7';
-          ctx.font = `900 ${Math.max(9.5, cp.scale * 0.25)}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('+' + mv.flips.length, cp.x, cp.y + 0.5);
-        }
+        ctx.fillStyle = isHint ? '#141008' : '#fef3c7';
+        ctx.font = `900 ${Math.max(9.5, cp.scale * 0.25)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+' + mv.flips.length, cp.x, cp.y + 0.5);
         ctx.restore();
       }
     }
@@ -1666,8 +1667,8 @@
       }
     }
 
-    // 9. Translucent 3D Ghost Disc when hovering a legal square
-    if (canInteract && state.hoverIdx >= 0 && legalMap.has(state.hoverIdx)) {
+    // 9. Translucent 3D Ghost Disc when hovering a legal square (only if Show Moves is ON)
+    if (canInteract && state.showLegalMoves && state.hoverIdx >= 0 && legalMap.has(state.hoverIdx)) {
       const hr = state.hoverIdx >> 3, hc = state.hoverIdx & 7;
       const gp = projectGrid(hc + 0.5, hr + 0.5, 0.14);
       const sz = gp.scale * 0.94;
@@ -1710,7 +1711,7 @@
   }
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!isHumanTurn()) { state.hoverIdx = -1; return; }
+    if (!isHumanTurn() || !state.showLegalMoves) { state.hoverIdx = -1; return; }
     const pt = getCanvasPos(e);
     const idx = screenToCell(pt.x, pt.y);
     state.hoverIdx = state.legalMoves.some(m => m.idx === idx) ? idx : -1;
@@ -1729,7 +1730,8 @@
     if (state.legalMoves.some(m => m.idx === idx)) {
       executeMove(idx, false);
     } else if (state.board[idx] === EMPTY) {
-      sound.vibrate(8);
+      sound.vibrate(10);
+      state.ripples.push({ r: (idx >> 3) + 0.5, c: (idx & 7) + 0.5, age: 0, maxAge: 0.34, color: '#f87171' });
     }
   });
 
@@ -1769,8 +1771,10 @@
   dom.btnUndo.addEventListener('click', () => undoMove());
   dom.btnHint.addEventListener('click', () => requestAiHint());
   dom.btnHintsToggle.addEventListener('click', () => {
-    state.showFlipNumbers = !state.showFlipNumbers;
-    dom.btnHintsToggle.classList.toggle('active', state.showFlipNumbers);
+    state.showLegalMoves = !state.showLegalMoves;
+    if (!state.showLegalMoves) state.hoverIdx = -1;
+    dom.btnHintsToggle.classList.toggle('active', state.showLegalMoves);
+    syncUI();
   });
   dom.btnRestart.addEventListener('click', () => {
     sound.unlock();
