@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-29T13:48:40Z",
+  "updatedAt": "2026-12-29T14:00:26Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -24,7 +24,7 @@
       "description": "רברסי (Othello) בתלת-ממד עם אבני שיש וזהב ב-9 זוויות היפוך, צלילי עץ ושיש מוזרמים ואופליין, ממשק שחמט מלכותי, מד יתרון חי, 4 מנועי AI נפרדים ו-2 שחקנים.",
       "descriptionEn": "Royal 3D Reversi (Othello) with 9-angle raytraced flipping marble discs, streamed & offline SFX, chess-style UI with live eval bar, 4 dedicated AI engines & 2-Player.",
       "category": "לוח 3D",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sizeMb": 0.29,
       "orientation": "portrait",
       "coverUrl": "games/reversi-3d/cover.png",
