@@ -1,0 +1,62 @@
+{
+  "engine": {
+    "local": "sounds/engine.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/transportation/race_car_engine.ogg",
+      "https://actions.google.com/sounds/v1/transportation/car_engine_revving.ogg"
+    ],
+    "maxDur": 2.4,
+    "gain": 0.42
+  },
+  "nitro": {
+    "local": "sounds/nitro.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/science_fiction/jet_whoosh.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.95,
+    "gain": 0.84
+  },
+  "screech": {
+    "local": "sounds/screech.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/transportation/tire_screech.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"
+    ],
+    "maxDur": 0.55,
+    "gain": 0.56
+  },
+  "crash": {
+    "local": "sounds/crash.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/impacts/metal_thud_and_fall.ogg",
+      "https://actions.google.com/sounds/v1/impacts/stone_drop.ogg"
+    ],
+    "maxDur": 0.48,
+    "gain": 0.92
+  },
+  "lap": {
+    "local": "sounds/lap.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/xylophone_tip_toe_scale_up.ogg"
+    ],
+    "maxDur": 1.15,
+    "gain": 0.82
+  },
+  "cheer": {
+    "local": "sounds/cheer.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 2.2,
+    "gain": 0.62
+  },
+  "beep": {
+    "local": "sounds/beep.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/office/button_push.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.72
+  }
+}
