@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#080c14" />
+  <title>פינג-פונג 3D בחדר — Table Tennis 3D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top Minimalist Glass HUD -->
+  <div class="hud-top">
+    <div class="hud-group">
+      <button id="btnMenu" class="glass-pill" title="תפריט">☰ תפריט</button>
+      <button id="btnCam" class="glass-pill" title="זווית מצלמה">🎥 דינמי</button>
+    </div>
+
+    <div class="score-board" id="scoreBoard">
+      <div class="score-side">
+        <span class="score-label" id="lblPlayer">אתה</span>
+        <span class="score-num player" id="valPlayer">0</span>
+        <span class="serve-dot" id="dotPlayer"></span>
+      </div>
+      <div class="score-mid">
+        <span class="score-sep" id="scoreSep">:</span>
+        <span class="rally-badge" id="rallyBadge">ראלי 0</span>
+      </div>
+      <div class="score-side">
+        <span class="score-label" id="lblAi">AI בינוני</span>
+        <span class="score-num ai" id="valAi">0</span>
+        <span class="serve-dot" id="dotAi"></span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button id="btnBallColor" class="glass-pill icon-only" title="צבע כדור">🟠</button>
+      <button id="btnSound" class="glass-pill icon-only" title="סאונד">🔊</button>
+    </div>
+  </div>
+
+  <!-- Live 3D Room Telemetry -->
+  <div class="room-telemetry">
+    <span class="tele-chip" id="teleMode">🏆 משחק 11</span>
+    <span class="tele-chip" id="teleSpeed">0 קמ"ש</span>
+    <span class="tele-chip" id="teleSpin">ספין: נקי</span>
+  </div>
+
+  <!-- Center Action / Point Banner -->
+  <div class="center-banner" id="centerBanner">
+    <div class="banner-title" id="bannerTitle">הגש את הכדור!</div>
+    <div class="banner-sub" id="bannerSub">לחץ על "זרוק" והחבט בכדור באוויר</div>
+  </div>
+
+  <!-- Left 3D Room Depth / Walk Rail -->
+  <div class="depth-rail-wrap" dir="ltr">
+    <span class="depth-hint-top">קרוב לרשת</span>
+    <div class="depth-rail" id="depthRail" title="הזז עומק המטקה בחדר (קדימה/אחורה)">
+      <div class="depth-track"></div>
+      <div class="depth-mark-net"></div>
+      <div class="depth-knob" id="depthKnob">Z</div>
+    </div>
+    <span class="depth-hint-bot">עומק החדר</span>
+    <span class="depth-label" id="depthMeter">-1.6m</span>
+  </div>
+
+  <!-- Bottom-Right 3D Toss / Free Throw Pad -->
+  <div class="action-cluster">
+    <div class="mini-actions">
+      <button id="btnExtraBall" class="glass-pill" style="display:none;">➕ כדור נוסף</button>
+      <button id="btnCatch" class="glass-pill">✋ תפוס כדור</button>
+    </div>
+    <button id="throwPad" class="throw-pad pulse" aria-label="זרוק או הגש כדור">
+      <span class="throw-icon">🏓</span>
+      <span class="throw-text" id="throwText">זרוק / הגש</span>
+      <span class="throw-sub" id="throwSub">החזק לכיוון</span>
+    </button>
+  </div>
+
+  <!-- Start / Pause / Settings Modal -->
+  <div class="modal-backdrop" id="menuModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">🏓 פינג-פונג 3D בחדר</div>
+        <button id="btnCloseMenu" class="glass-pill icon-only" title="סגור">✕</button>
+      </div>
+      <div class="modal-subtitle">
+        תלת-ממד אמיתי עם ספרייטים בזוויות משתנות, פיזיקת ספין מלאה, תנועה חופשית של המטקה בכל רחבי החדר וזריקת כדור מעופף!
+      </div>
+
+      <div class="section-label">מצב משחק</div>
+      <div class="choice-grid" id="modeGrid">
+        <button class="choice-btn selected" data-mode="match">
+          <span class="ico">🏆</span>
+          <span class="lbl">משחק 11</span>
+          <span class="desc">מול מנוע AI</span>
+        </button>
+        <button class="choice-btn" data-mode="freeroom">
+          <span class="ico">🏠</span>
+          <span class="lbl">חדר חופשי</span>
+          <span class="desc">זרוק והקפץ בכל החדר</span>
+        </button>
+        <button class="choice-btn" data-mode="targets">
+          <span class="ico">🎯</span>
+          <span class="lbl">מטרות 3D</span>
+          <span class="desc">שיאים וטבעות באוויר</span>
+        </button>
+      </div>
+
+      <div class="section-label">מנוע בינה מלאכותית (3 מנועים נפרדים)</div>
+      <div class="choice-grid" id="diffGrid">
+        <button class="choice-btn" data-diff="easy">
+          <span class="ico">🟢</span>
+          <span class="lbl">קל</span>
+          <span class="desc">תגובה רגועה</span>
+        </button>
+        <button class="choice-btn selected" data-diff="medium">
+          <span class="ico">🟡</span>
+          <span class="lbl">בינוני</span>
+          <span class="desc">חישוב קפיצה</span>
+        </button>
+        <button class="choice-btn" data-diff="pro">
+          <span class="ico">🔴</span>
+          <span class="lbl">מאסטר</span>
+          <span class="desc">חיזוי 3D וספין</span>
+        </button>
+      </div>
+
+      <div class="toggle-row">
+        <span>🤖 יריב אימון בחדר חופשי</span>
+        <button id="btnToggleSpar" class="glass-pill active">פעיל</button>
+      </div>
+
+      <div class="toggle-row">
+        <span>🧲 עזרת עומק אוטומטית במשחק</span>
+        <button id="btnToggleAssist" class="glass-pill active">פעיל</button>
+      </div>
+
+      <div class="tips-box">
+        <b>איך שולטים ב-3D:</b><br/>
+        • <b>גרירה על המסך / עכבר:</b> הזזת המטקה בכל רחבי החדר (ימינה, שמאלה, למעלה ולמטה) וחבטה עם ספין.<br/>
+        • <b>פס עומק Z משמאל (או W/S וגלגלת):</b> תנועה קדימה עד הרשת ואחורה לקיר החדר.<br/>
+        • <b>כפתור "זרוק / הגש" (או רווח):</b> לחיצה קצרה מקפיצה להגשה באוויר; <b>החזקה וגרירה</b> זורקת את הכדור לכל כיוון בחדר עם קשת 3D!
+      </div>
+
+      <button id="btnStartPlay" class="primary-cta">🚀 התחל לשחק עכשיו</button>
+    </div>
+  </div>
+
+  <script src="engine3d.js"></script>
+</body>
+</html>
