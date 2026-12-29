@@ -140,11 +140,8 @@
     ['ball_5', 'sprites/ball_5.png'],
     ['glove_l', 'sprites/glove_left.png'],
     ['glove_r', 'sprites/glove_right.png'],
-    ['striker_0', 'sprites/striker_0.png'],
-    ['striker_1', 'sprites/striker_1.png'],
-    ['striker_2', 'sprites/striker_2.png'],
-    ['striker_3', 'sprites/striker_3.png'],
-    ['striker_4', 'sprites/striker_4.png'],
+    ['striker_atlas_0', 'sprites/striker_atlas_0.png'],
+    ['striker_atlas_1', 'sprites/striker_atlas_1.png'],
     ['ad_0', 'sprites/ad_0_omnibeat.png'],
     ['ad_1', 'sprites/ad_1_adidas.png'],
     ['ad_2', 'sprites/ad_2_playstation.png'],
@@ -173,6 +170,50 @@
   function spriteReady(k) {
     const im = SPRITES[k];
     return im && im.complete && im.naturalWidth > 0;
+  }
+
+  // --------------------------------------------------------------------------
+  // 3b. 64-FRAME REAL PHOTOGRAPHIC STRIKER SPRITE ATLAS ENGINE (2x 8x4 = 64 FRAMES)
+  //     + Dynamic horizontal mirroring for left/right kicks & feints = 96+ poses!
+  // --------------------------------------------------------------------------
+  const STRIKER_ATLAS = { cols: 8, rows: 4, cellW: 168, cellH: 208, footRatio: 200 / 208 };
+  const STRIKER_CLIPS = {
+    idle:       [0, 1, 2, 3, 4, 3, 2, 5],
+    confident:  [6, 0, 1, 2, 3, 5],
+    run:        [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+    feintLeft:  [24, 25, 26, 27, 28, 27, 26],
+    feintRight: [29, 30, 31, 32, 33, 32, 31],
+    stutter:    [34, 35, 34, 36],
+    windup:     [36, 37, 40, 41, 42, 43, 44, 45],
+    kickPower:  [46, 47, 48, 49, 52, 53, 54, 55],
+    kickCurve:  [46, 48, 50, 51, 53, 54, 55],
+    kickPanenka:[38, 39, 50, 52, 7],
+    celebFist:  [56, 57, 56, 58, 59],
+    celebSlide: [57, 56, 60, 60, 60],
+    celebRoar:  [58, 59, 58, 57],
+    reactShock: [61, 61, 62, 62],
+    reactClap:  [63, 63, 6, 0]
+  };
+
+  function drawStrikerFrame(frameIdx, footX, footY, renderH, flipX) {
+    const idx = ((frameIdx | 0) % 64 + 64) % 64;
+    const atlasKey = idx < 32 ? 'striker_atlas_0' : 'striker_atlas_1';
+    if (!spriteReady(atlasKey)) return;
+    const localIdx = idx < 32 ? idx : (idx - 32);
+    const col = localIdx % STRIKER_ATLAS.cols;
+    const row = Math.floor(localIdx / STRIKER_ATLAS.cols);
+    const sx = col * STRIKER_ATLAS.cellW;
+    const sy = row * STRIKER_ATLAS.cellH;
+    const drawW = renderH * (STRIKER_ATLAS.cellW / STRIKER_ATLAS.cellH);
+    ctx.save();
+    ctx.translate(footX, footY);
+    if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(
+      SPRITES[atlasKey],
+      sx, sy, STRIKER_ATLAS.cellW, STRIKER_ATLAS.cellH,
+      -drawW * 0.5, -renderH * STRIKER_ATLAS.footRatio, drawW, renderH
+    );
+    ctx.restore();
   }
 
   // --------------------------------------------------------------------------
@@ -648,6 +689,11 @@
     strikerX: 0,
     strikerZ: 7.45,
     strikerPose: 'idle',
+    strikerFrame: 0,
+    strikerMirror: false,
+    strikerAnimClock: 0,
+    strikerKickClip: 'kickPower',
+    strikerReactClip: 'celebFist',
 
     // 3D Ball physics state
     ball: {
@@ -794,6 +840,9 @@
     state.strikerX = -0.32;
     state.strikerZ = 7.45;
     state.strikerPose = 'idle';
+    state.strikerFrame = 0;
+    state.strikerMirror = false;
+    state.strikerAnimClock = 0;
 
     state.ball.x = 0;
     state.ball.y = GOAL.ballR;
@@ -861,6 +910,13 @@
     state.lastShotKmh = Math.round(clamp(equivMps * 4.45 + Math.abs(b.ax) * 1.4, 68, 136));
 
     state.strikerPose = 'kick';
+    const lbl = (plan.shotLabel || '');
+    if (lbl.includes('פננקה')) state.strikerKickClip = 'kickPanenka';
+    else if (Math.abs(plan.curveAx || 0) >= 3.2) state.strikerKickClip = 'kickCurve';
+    else state.strikerKickClip = 'kickPower';
+    // Mirror naturally for left-footed/opposite-side strikes!
+    state.strikerMirror = (plan.targetX < -1.1 && Math.random() < 0.65);
+    state.strikerAnimClock = 0;
     state.phase = 'flight';
     state.phaseTimer = 0;
     sound.playKick(clamp((state.lastShotKmh - 65) / 65, 0.3, 1.0));
@@ -891,6 +947,9 @@
       saveStats(state.stats);
 
       state.kickResults.push('save');
+      state.strikerMirror = false;
+      state.strikerAnimClock = 0;
+      state.strikerReactClip = (isCleanCatch || state.lastShotKmh >= 112) ? 'reactShock' : (Math.random() < 0.65 ? 'reactShock' : 'reactClap');
       state.keeper.impactFlash = 1.0;
       state.slowMoTimer = 0.13;
       state.shake = isCleanCatch ? 0.38 : 0.52;
@@ -911,6 +970,10 @@
       state.goalsConceded++;
       state.streak = 0;
       state.kickResults.push('goal');
+      state.strikerMirror = false;
+      state.strikerAnimClock = 0;
+      const celebs = ['celebFist', 'celebSlide', 'celebRoar'];
+      state.strikerReactClip = celebs[Math.floor(Math.random() * celebs.length)];
       state.netRipple = { active: 1.0, x: state.ball.x, y: state.ball.y };
       state.shake = 0.65;
       state.impactMarker = { x: state.ball.x, y: state.ball.y, type: 'goal', age: 0 };
@@ -1024,35 +1087,67 @@
     CAM.eyeX += (clamp(focusX, -0.55, 0.55) - CAM.eyeX) * (1 - Math.exp(-rawDt * 7.5));
     CAM.zoomBoost += (targetZoom - CAM.zoomBoost) * (1 - Math.exp(-rawDt * 8.0));
 
-    // Penalty kick state machine
+    // Penalty kick state machine + 64-Frame Real-Striker High-FPS Animation Driver!
+    state.strikerAnimClock += dt;
     if (state.phase === 'ready') {
       state.phaseTimer -= dt;
+      const idleClip = state.goalsConceded > state.saves ? STRIKER_CLIPS.confident : STRIKER_CLIPS.idle;
+      const iIdx = Math.min(idleClip.length - 1, Math.floor(state.strikerAnimClock * 10));
+      state.strikerFrame = idleClip[iIdx];
+      state.strikerMirror = false;
       if (state.phaseTimer <= 0) {
         state.shotPlan = getActiveAI().planShot(kp, state.diveHistory);
         state.phase = 'runup';
-        state.phaseTimer = 0.72 + (state.shotPlan.stutterDelay || 0);
+        state.phaseTimer = 0.82 + (state.shotPlan.stutterDelay || 0);
         state.runupDuration = state.phaseTimer;
+        state.strikerAnimClock = 0;
         state.strikerPose = 'run';
         syncUI();
       }
     } else if (state.phase === 'runup') {
       state.phaseTimer -= dt;
       const prog = clamp(1 - state.phaseTimer / Math.max(0.1, state.runupDuration), 0, 1);
-      // Stutter-step hesitation for Master / Grandmaster!
-      const stutter = state.shotPlan && state.shotPlan.stutterDelay > 0.15 && prog > 0.48 && prog < 0.68;
-      const effProg = stutter ? 0.52 : prog;
-      const feintX = (state.shotPlan ? state.shotPlan.feintSign : 0) * 0.36;
-      state.strikerX = -0.32 + (feintX * 0.65 + 0.24) * effProg;
-      state.strikerZ = 7.45 - (7.45 - (GOAL.spotZ + 0.35)) * effProg;
-      if (prog > 0.78) state.strikerPose = 'windup';
-      else if (stutter) state.strikerPose = 'idle';
-      else state.strikerPose = (Math.floor(prog * 8) % 2 === 0) ? 'run' : 'idle';
+      const stutter = state.shotPlan && state.shotPlan.stutterDelay > 0.14 && prog > 0.44 && prog < 0.64;
+      const effProg = stutter ? 0.48 : prog;
+      const feintSign = state.shotPlan ? state.shotPlan.feintSign : 0;
+      state.strikerX = -0.34 + (feintSign * 0.24 + 0.26) * effProg;
+      state.strikerZ = 7.45 - (7.45 - (GOAL.spotZ + 0.32)) * effProg;
+
+      if (prog > 0.72) {
+        // 8-frame explosive plant & deep backswing wind-up!
+        const wClip = STRIKER_CLIPS.windup;
+        const wFrac = clamp((prog - 0.72) / 0.28, 0, 0.999);
+        state.strikerFrame = wClip[Math.floor(wFrac * wClip.length)];
+        state.strikerMirror = (state.shotPlan && state.shotPlan.targetX < -1.1);
+        state.strikerPose = 'windup';
+      } else if (stutter) {
+        // Deceptive stutter-step / open-hip fake!
+        const sClip = STRIKER_CLIPS.stutter;
+        state.strikerFrame = sClip[Math.floor(state.strikerAnimClock * 16) % sClip.length];
+        state.strikerMirror = feintSign < 0;
+        state.strikerPose = 'stutter';
+      } else if (prog > 0.34 && Math.abs(feintSign) > 0.1 && (state.diff === 'master' || state.diff === 'grandmaster')) {
+        // Curved angled approach leaning into body feint!
+        const fClip = feintSign < 0 ? STRIKER_CLIPS.feintLeft : STRIKER_CLIPS.feintRight;
+        state.strikerFrame = fClip[Math.floor(state.strikerAnimClock * 18) % fClip.length];
+        state.strikerMirror = false;
+        state.strikerPose = 'feint';
+      } else {
+        // 16-frame smooth 24 FPS photographic front-sprint run-up!
+        const rClip = STRIKER_CLIPS.run;
+        state.strikerFrame = rClip[Math.floor(state.strikerAnimClock * 24) % rClip.length];
+        state.strikerMirror = false;
+        state.strikerPose = 'run';
+      }
 
       if (state.phaseTimer <= 0) {
         launchPlannedShot();
       }
     } else if (state.phase === 'flight') {
       state.phaseTimer += dt;
+      const kClip = STRIKER_CLIPS[state.strikerKickClip] || STRIKER_CLIPS.kickPower;
+      const kIdx = Math.min(kClip.length - 1, Math.floor(state.strikerAnimClock * 22));
+      state.strikerFrame = kClip[kIdx];
       if (state.phaseTimer > 0.14) state.strikerPose = 'follow';
       const b = state.ball;
       const prevZ = b.z;
@@ -1144,6 +1239,9 @@
         }
       }
     } else if (state.phase === 'resolved') {
+      const rc = STRIKER_CLIPS[state.strikerReactClip] || STRIKER_CLIPS.celebFist;
+      const rIdx = Math.min(rc.length - 1, Math.floor(state.strikerAnimClock * 6.5));
+      state.strikerFrame = rc[rIdx];
       const b = state.ball;
       if (b.caught) {
         // Ball stays cradled cleanly between both 3D gloves!
@@ -1391,24 +1489,23 @@
     ctx.fill();
     ctx.restore();
 
-    // 7. 3D Striker Sprite at Penalty Spot (with ground shadow!)
+    // 7. Photorealistic 64-Frame Real Football Striker (exact foot-anchored shadow & sprite!)
     const stP = project3D(state.strikerX, 0, state.strikerZ);
-    const stH = stP.syScale * 1.98;
-    const stW = stH * 0.74;
+    const stH = stP.syScale * 2.08;
+    const stW = stH * (STRIKER_ATLAS.cellW / STRIKER_ATLAS.cellH);
     ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    // Soft realistic stadium dual-floodlight ground shadow directly beneath cleats!
+    const shGrad = ctx.createRadialGradient(stP.x, stP.y + 2, 2, stP.x, stP.y + 2, stW * 0.36);
+    shGrad.addColorStop(0, 'rgba(0, 0, 0, 0.54)');
+    shGrad.addColorStop(0.65, 'rgba(0, 0, 0, 0.24)');
+    shGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shGrad;
     ctx.beginPath();
-    ctx.ellipse(stP.x, stP.y + 2, stW * 0.34, stW * 0.11, 0, 0, Math.PI * 2);
+    ctx.ellipse(stP.x, stP.y + 2, stW * 0.38, stW * 0.12, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    const stKey = state.strikerPose === 'follow' ? 'striker_4'
-      : (state.strikerPose === 'kick' ? 'striker_3'
-      : (state.strikerPose === 'windup' ? 'striker_2'
-      : (state.strikerPose === 'run' ? 'striker_1' : 'striker_0')));
-    if (spriteReady(stKey)) {
-      ctx.drawImage(SPRITES[stKey], stP.x - stW * 0.5, stP.y - stH * 0.95, stW, stH);
-    }
+    drawStrikerFrame(state.strikerFrame, stP.x, stP.y + 2, stH, state.strikerMirror);
 
     // 8. Ball Motion Trail (when flying toward goal!)
     const b = state.ball;
