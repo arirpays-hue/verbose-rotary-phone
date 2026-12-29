@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-29T17:55:36Z",
+  "updatedAt": "2026-12-29T18:05:30Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -69,7 +69,7 @@
       "description": "שוער פנדלים בתלת-ממד עם כפפות וכדור מרונדרים, שלטי LED של OmniBeat (Every Sound. One Place.) במגרש, פיזיקת בננה ורשת דינמית, צלילי כדורגל אמיתיים ו-4 מנועי חלוץ AI נפרדים.",
       "descriptionEn": "3D Penalty Goalkeeper with PBR gloves & spinning ball sprites, OmniBeat LED perimeter stadium boards, Magnus curve physics, streamed real football SFX & 4 dedicated Striker AI engines.",
       "category": "ספורט",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "sizeMb": 0.46,
       "orientation": "portrait",
       "coverUrl": "games/goalkeeper-3d/cover.png",
