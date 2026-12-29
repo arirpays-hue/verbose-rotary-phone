@@ -136,14 +136,34 @@
     ['ball_1', 'sprites/ball_1.png'],
     ['ball_2', 'sprites/ball_2.png'],
     ['ball_3', 'sprites/ball_3.png'],
+    ['ball_4', 'sprites/ball_4.png'],
+    ['ball_5', 'sprites/ball_5.png'],
     ['glove_l', 'sprites/glove_left.png'],
     ['glove_r', 'sprites/glove_right.png'],
-    ['striker_idle', 'sprites/striker_idle.png'],
-    ['striker_run', 'sprites/striker_run.png'],
-    ['striker_kick', 'sprites/striker_kick.png'],
-    ['ad_main', 'sprites/ad_omnibeat_main.png'],
-    ['ad_suite', 'sprites/ad_omnibeat_suite.png'],
+    ['striker_0', 'sprites/striker_0.png'],
+    ['striker_1', 'sprites/striker_1.png'],
+    ['striker_2', 'sprites/striker_2.png'],
+    ['striker_3', 'sprites/striker_3.png'],
+    ['striker_4', 'sprites/striker_4.png'],
+    ['ad_0', 'sprites/ad_0_omnibeat.png'],
+    ['ad_1', 'sprites/ad_1_adidas.png'],
+    ['ad_2', 'sprites/ad_2_playstation.png'],
+    ['ad_3', 'sprites/ad_3_omnibeat_suite.png'],
+    ['ad_4', 'sprites/ad_4_emirates.png'],
+    ['ad_5', 'sprites/ad_5_mastercard.png'],
+    ['stad_night', 'sprites/stadium_night.png'],
+    ['stad_sunset', 'sprites/stadium_sunset.png'],
+    ['stad_day', 'sprites/stadium_day.png'],
     ['grass', 'sprites/grass_turf.png']
+  ];
+  const AD_KEYS = ['ad_0', 'ad_1', 'ad_2', 'ad_3', 'ad_4', 'ad_5'];
+  const AD_GLOW_COLS = [
+    'rgba(116, 178, 255,', // OmniBeat cyan-violet
+    'rgba(226, 232, 240,', // adidas crisp white
+    'rgba(56, 168, 255,',  // PlayStation blue
+    'rgba(192, 132, 252,', // OmniBeat Suite violet-cyan
+    'rgba(239, 68, 68,',   // Emirates crimson
+    'rgba(245, 158, 11,'   // mastercard warm gold
   ];
   for (const [k, src] of SPRITE_LIST) {
     const im = new Image();
@@ -957,7 +977,7 @@
     const dt = state.slowMoTimer > 0 ? rawDt * 0.34 : rawDt;
 
     // Scroll OmniBeat LED boards continuously (even on title/pause for live stadium feel!)
-    state.ledScroll = (state.ledScroll + rawDt * 0.055) % 2.0;
+    state.ledScroll = (state.ledScroll + rawDt * 0.085) % AD_KEYS.length;
 
     // Decay visual effects
     state.shake = Math.max(0, state.shake - rawDt * 3.0);
@@ -1024,12 +1044,16 @@
       const feintX = (state.shotPlan ? state.shotPlan.feintSign : 0) * 0.36;
       state.strikerX = -0.32 + (feintX * 0.65 + 0.24) * effProg;
       state.strikerZ = 7.45 - (7.45 - (GOAL.spotZ + 0.35)) * effProg;
-      state.strikerPose = (Math.floor(prog * 7) % 2 === 0 && !stutter) ? 'run' : 'idle';
+      if (prog > 0.78) state.strikerPose = 'windup';
+      else if (stutter) state.strikerPose = 'idle';
+      else state.strikerPose = (Math.floor(prog * 8) % 2 === 0) ? 'run' : 'idle';
 
       if (state.phaseTimer <= 0) {
         launchPlannedShot();
       }
     } else if (state.phase === 'flight') {
+      state.phaseTimer += dt;
+      if (state.phaseTimer > 0.14) state.strikerPose = 'follow';
       const b = state.ball;
       const prevZ = b.z;
       const prevX = b.x;
@@ -1050,7 +1074,7 @@
       // Dynamic 3D rotation spin animation
       const spinSpd = 10 + Math.abs(b.ax) * 2.2 + Math.abs(b.vz) * 0.4;
       b.spinAngle += spinSpd * dt;
-      b.spinPhase = Math.floor(b.spinAngle * 2.2) % 4;
+      b.spinPhase = Math.floor(b.spinAngle * 2.4) % 6;
 
       if (state.showTrail) {
         b.trail.push({ x: b.x, y: b.y, z: b.z });
@@ -1144,7 +1168,7 @@
           b.vx *= 0.65;
         }
         b.spinAngle += 6 * dt;
-        b.spinPhase = Math.floor(b.spinAngle * 2) % 4;
+        b.spinPhase = Math.floor(b.spinAngle * 2.4) % 6;
       }
 
       state.phaseTimer -= rawDt;
@@ -1253,112 +1277,71 @@
     const ledBaseP = project3D(0, 0, GOAL.ledZ);
     const horY = ledBaseP.y;
 
-    // 1. Stadium Sky Gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horY);
-    skyGrad.addColorStop(0, atm.skyTop);
-    skyGrad.addColorStop(0.62, atm.skyMid);
-    skyGrad.addColorStop(1, atm.skyHor);
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, CW, horY + 2);
-
-    // 2. Towering Stadium Floodlights & Volumetric Cones
-    const flY = horY * 0.24;
-    for (const fxFrac of [0.16, 0.84]) {
-      const fx = CW * fxFrac;
-      if (atm.floodlightAlpha > 0.04) {
-        const cone = ctx.createLinearGradient(fx, flY, fx, horY + 45);
-        cone.addColorStop(0, `rgba(220, 242, 255, ${atm.floodlightAlpha})`);
-        cone.addColorStop(1, 'rgba(220, 242, 255, 0)');
-        ctx.fillStyle = cone;
-        ctx.beginPath();
-        ctx.moveTo(fx - 14, flY);
-        ctx.lineTo(fx + 14, flY);
-        ctx.lineTo(fx + CW * 0.28, horY + 45);
-        ctx.lineTo(fx - CW * 0.28, horY + 45);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // Lamp housing + bright bulb bank
-      ctx.fillStyle = 'rgba(240, 249, 255, 0.92)';
-      ctx.beginPath();
-      ctx.roundRect(fx - 18, flY - 7, 36, 14, 5);
-      ctx.fill();
+    // 1-3. Photorealistic Multi-Tier Curved Stadium Panorama Backdrop (with parallax camera sway!)
+    const stadKey = state.atmos === 'sunset' ? 'stad_sunset' : (state.atmos === 'day' ? 'stad_day' : 'stad_night');
+    const panOffX = -CAM.eyeX * 18;
+    if (spriteReady(stadKey)) {
+      ctx.drawImage(SPRITES[stadKey], panOffX - 24, 0, CW + 48, horY + 4);
+    } else {
+      ctx.fillStyle = atm.skyTop;
+      ctx.fillRect(0, 0, CW, horY + 4);
     }
 
-    // 3. Multi-Tier Stadium Crowd Stands + Illuminated Upper Balcony + Camera Flashes
-    const standTop = horY * 0.30;
-    const standGrad = ctx.createLinearGradient(0, standTop, 0, horY);
-    standGrad.addColorStop(0, atm.standBg);
-    standGrad.addColorStop(0.55, '#0d1628');
-    standGrad.addColorStop(1, '#080e1a');
-    ctx.fillStyle = standGrad;
-    ctx.fillRect(0, standTop, CW, horY - standTop);
-
-    // Upper stadium roof fascia & balcony LED ribbon
-    const midBalconyY = standTop + (horY - standTop) * 0.44;
-    ctx.fillStyle = 'rgba(56, 232, 255, 0.20)';
-    ctx.fillRect(0, midBalconyY, CW, 2.5);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
-    ctx.fillRect(0, midBalconyY + 2.5, CW, 5);
-
-    // Dense 10-row tiered crowd spectators filling the backdrop!
-    const standH = horY - standTop;
-    for (let r = 0; r < 10; r++) {
-      const ry = standTop + (r + 0.5) * (standH / 10);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
-      ctx.fillRect(0, ry - 1, CW, 1.5);
-      for (let x = 5; x < CW; x += 10) {
-        const hue = (x * 19 + r * 47) % 360;
-        ctx.fillStyle = `hsla(${hue}, 42%, 56%, 0.30)`;
-        ctx.beginPath();
-        ctx.arc(x, ry, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    // Live Ambient Stadium Crowd Camera Flashes across the stands
     if (atm.crowdFlashes) {
+      const standTop = horY * 0.32;
+      const standH = horY - standTop;
       for (const fl of state.crowdFlashes) {
         const pulse = Math.pow(Math.max(0, Math.sin(nowSec * fl.speed + fl.phase)), 18);
-        if (pulse > 0.15) {
-          ctx.fillStyle = `rgba(255, 255, 255, ${(pulse * 0.88).toFixed(3)})`;
+        if (pulse > 0.14) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${(pulse * 0.90).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(fl.u * CW, standTop + fl.v * (standH * 0.78), 2.5 + pulse * 4.5, 0, Math.PI * 2);
+          ctx.arc(fl.u * CW, standTop + fl.v * (standH * 0.65), 2.2 + pulse * 4.2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
 
-    // 4. SCROLLING STADIUM PERIMETER LED ADVERTISING BOARDS — OMNIBEAT ("Every Sound. One Place.")!
+    // 4. 6-BRAND SCROLLING STADIUM PERIMETER LED WALL (Official OmniBeat + adidas + PlayStation + Emirates + mastercard!)
     const ledH = Math.max(40, Math.min(62, CH * 0.132));
     const ledTopY = horY - ledH;
-    // Ambient cyan/emerald glow cast onto grass right below LED boards!
-    const ledReflect = ctx.createLinearGradient(0, horY, 0, horY + 28);
-    ledReflect.addColorStop(0, `rgba(56, 232, 255, ${(0.22 * atm.ledGlow).toFixed(3)})`);
-    ledReflect.addColorStop(1, 'rgba(56, 232, 255, 0)');
+    const activeBrandIdx = Math.floor(state.ledScroll + 0.35) % AD_KEYS.length;
+    const activeGlowPrefix = AD_GLOW_COLS[activeBrandIdx] || AD_GLOW_COLS[0];
+    const ledReflect = ctx.createLinearGradient(0, horY, 0, horY + 34);
+    ledReflect.addColorStop(0, `${activeGlowPrefix} ${(0.28 * atm.ledGlow).toFixed(3)})`);
+    ledReflect.addColorStop(1, `${activeGlowPrefix} 0)`);
 
-    if (spriteReady('ad_main') && spriteReady('ad_suite')) {
+    if (spriteReady('ad_0')) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, ledTopY, CW, ledH);
       ctx.clip();
-      const tileW = Math.max(CW * 0.96, ledH * 6.8);
-      const offsetPx = (state.ledScroll * tileW) % (tileW * 2);
-      // Draw seamless scrolling loop: [ad_main] -> [ad_suite] -> [ad_main]
-      for (let i = -1; i <= 2; i++) {
-        const xPos = i * tileW - offsetPx;
-        const spr = ((i + 4) % 2 === 0) ? SPRITES.ad_main : SPRITES.ad_suite;
-        ctx.drawImage(spr, xPos, ledTopY, tileW, ledH);
+      const tileW = Math.max(CW * 0.92, ledH * 6.8);
+      const totalSpan = tileW * AD_KEYS.length;
+      const offsetPx = (state.ledScroll * tileW) % totalSpan;
+      // Draw seamless scrolling loop of all 6 stadium sponsor boards!
+      for (let i = -1; i <= AD_KEYS.length + 1; i++) {
+        let xPos = i * tileW - offsetPx + panOffX * 0.6;
+        if (xPos + tileW < -40) xPos += totalSpan;
+        if (xPos > CW + 40 || xPos + tileW < -40) continue;
+        const idx = ((i % AD_KEYS.length) + AD_KEYS.length) % AD_KEYS.length;
+        const k = AD_KEYS[idx];
+        if (spriteReady(k)) {
+          ctx.drawImage(SPRITES[k], xPos, ledTopY, tileW, ledH);
+          // Thin dark physical LED panel divider seam
+          ctx.fillStyle = 'rgba(4, 8, 16, 0.72)';
+          ctx.fillRect(xPos, ledTopY, 2, ledH);
+        }
       }
-      // Slight stadium LED brightness adaptation for daytime/night
       if (atm.ledGlow < 0.95) {
-        ctx.fillStyle = `rgba(0, 0, 0, ${(1 - atm.ledGlow) * 0.35})`;
+        ctx.fillStyle = `rgba(0, 0, 0, ${(1 - atm.ledGlow) * 0.32})`;
         ctx.fillRect(0, ledTopY, CW, ledH);
       }
       ctx.restore();
-      // Crisp aluminum perimeter rail top/bottom bezel
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.42)';
       ctx.fillRect(0, ledTopY - 1.5, CW, 1.5);
-      ctx.fillStyle = 'rgba(5, 10, 18, 0.72)';
-      ctx.fillRect(0, horY, CW, 2);
+      ctx.fillStyle = 'rgba(5, 10, 18, 0.80)';
+      ctx.fillRect(0, horY, CW, 2.5);
     }
 
     // 5. Perspective Mowed Grass Pitch (z = ledZ down to bottom of screen!)
@@ -1419,7 +1402,10 @@
     ctx.fill();
     ctx.restore();
 
-    const stKey = state.strikerPose === 'kick' ? 'striker_kick' : (state.strikerPose === 'run' ? 'striker_run' : 'striker_idle');
+    const stKey = state.strikerPose === 'follow' ? 'striker_4'
+      : (state.strikerPose === 'kick' ? 'striker_3'
+      : (state.strikerPose === 'windup' ? 'striker_2'
+      : (state.strikerPose === 'run' ? 'striker_1' : 'striker_0')));
     if (spriteReady(stKey)) {
       ctx.drawImage(SPRITES[stKey], stP.x - stW * 0.5, stP.y - stH * 0.95, stW, stH);
     }
@@ -1456,7 +1442,7 @@
       ctx.fill();
       ctx.restore();
 
-      const bKey = 'ball_' + (b.spinPhase % 4);
+      const bKey = 'ball_' + (b.spinPhase % 6);
       if (spriteReady(bKey)) {
         ctx.save();
         ctx.translate(bAir.x, bAir.y);
@@ -1481,9 +1467,21 @@
     const waveOff = rip > 0 ? Math.sin(nowSec * 36) * rip * 10 : 0;
     ctx.strokeStyle = rip > 0 ? `rgba(248, 113, 113, ${(0.22 + rip * 0.45).toFixed(3)})` : 'rgba(248, 250, 252, 0.16)';
     ctx.lineWidth = 1.2;
+    // Vertical depth cords on left/right side nets
+    for (let v = 1; v <= 3; v++) {
+      const vf = v / 4;
+      ctx.beginPath();
+      ctx.moveTo(pTL.x * (1 - vf), pTL.y - vf * 10);
+      ctx.lineTo(pBL.x * (1 - vf), pBL.y + vf * 10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pTR.x + (CW - pTR.x) * vf, pTR.y - vf * 10);
+      ctx.lineTo(pBR.x + (CW - pBR.x) * vf, pBR.y + vf * 10);
+      ctx.stroke();
+    }
     // Left side net cords
-    for (let i = 0; i <= 7; i++) {
-      const f = i / 7;
+    for (let i = 0; i <= 8; i++) {
+      const f = i / 8;
       const yG = pTL.y + (pBL.y - pTL.y) * f;
       ctx.beginPath();
       ctx.moveTo(pTL.x, yG);
