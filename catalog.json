@@ -1,0 +1,21 @@
+{
+  "portalName": "OmniBeat Games Cloud",
+  "updatedAt": "2026-12-29T10:45:49Z",
+  "games": [
+    {
+      "id": "neon-pong-3d",
+      "title": "פינג-פונג ניאון 3D",
+      "titleEn": "Neon Table Tennis 3D",
+      "description": "משחק פינג-פונג שולחן בתלת-ממד עם אפקטי ספין, רמות קושי, סאונד אקוסטי ושמירת שיאים.",
+      "descriptionEn": "3D perspective neon table tennis with spin physics, AI difficulty levels, sound effects & high scores.",
+      "category": "ספורט",
+      "version": "1.0.0",
+      "sizeMb": 0.05,
+      "orientation": "portrait",
+      "coverUrl": "games/neon-pong-3d/cover.png",
+      "playUrl": "games/neon-pong-3d/index.html",
+      "offlineZipUrl": "games/neon-pong-3d/bundle.zip",
+      "featured": true
+    }
+  ]
+}

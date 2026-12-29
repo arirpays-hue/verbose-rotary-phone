@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>פאנל ניהול והעלאת משחקים — OmniBeat Games</title>
+<style>
+  :root {
+    --bg: #070a12; --card: #111624; --card2: #161d2f; --border: rgba(255,255,255,0.10);
+    --accent: #38e8ff; --accent2: #8b5cf6; --danger: #ef4444; --ok: #22c55e;
+    --text: #f8fafc; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, sans-serif; min-height: 100vh; padding-bottom: 60px; }
+  header {
+    background: rgba(7,10,18,0.9); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
+    padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .wrap { max-width: 920px; margin: 24px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  h2 { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+  label { display: block; font-size: 12.5px; font-weight: 700; color: #cbd5e1; margin-bottom: 5px; }
+  input[type=text], input[type=password], select, textarea {
+    width: 100%; background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 12px; padding: 11px 13px; font-size: 14px; outline: none; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--card2); color: var(--text);
+    padding: 10px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 800; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
+  }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #050a14; border: 0; }
+  .btn.danger { background: rgba(239,68,68,0.16); color: #fca5a5; border-color: rgba(239,68,68,0.45); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .drop {
+    border: 2px dashed rgba(56,232,255,0.4); border-radius: 14px; padding: 16px; text-align: center;
+    background: rgba(56,232,255,0.04); display: flex; flex-direction: column; gap: 10px; align-items: center;
+  }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .status {
+    padding: 12px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; display: none;
+    background: rgba(56,232,255,0.12); border: 1px solid rgba(56,232,255,0.4); color: #e0f2fe;
+  }
+  .status.err { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.5); color: #fecaca; }
+  .status.ok { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.5); color: #bbf7d0; }
+  .user-pill { display: flex; align-items: center; gap: 8px; background: var(--card2); padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+  .user-pill img { width: 24px; height: 24px; border-radius: 50%; }
+  .game-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+  }
+  .game-row-info { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 200px; }
+  .thumb { width: 64px; height: 44px; border-radius: 8px; object-fit: cover; background: #0a1020; }
+  .hidden { display: none !important; }
+  .file-list { max-height: 130px; overflow: auto; width: 100%; text-align: right; font-size: 12px; color: #cbd5e1; background: rgba(0,0,0,0.28); padding: 8px 10px; border-radius: 10px; }
+  .url-box {
+    background: #0a1020; border: 1px solid rgba(56,232,255,0.35); border-radius: 12px; padding: 10px 12px;
+    font-family: monospace; font-size: 12.5px; color: var(--accent); word-break: break-all; direction: ltr; text-align: left;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <strong>OmniBeat Games • פאנל ניהול מאובטח</strong>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <div id="userBadge" class="user-pill hidden"></div>
+    <a class="btn" href="index.html">חזרה לאתר המשחקים</a>
+    <button id="logoutBtn" class="btn danger hidden">התנתק</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- LOGIN CARD -->
+  <section id="loginCard" class="card">
+    <h2>התחברות לחשבון הבעלים (GitHub)</h2>
+    <p class="hint">
+      רק מי שמתחבר עם חשבון הבעלים של המאגר (באמצעות GitHub Fine-Grained Personal Access Token עם הרשאת <b>Contents: Read & Write</b>) יכול להעלות, לעדכן או למחוק משחקים. הטוקן נשמר אצלך בדפדפן בלבד ולעולם לא מועלה לשום שרת.
+    </p>
+    <div class="grid2">
+      <div>
+        <label>שם משתמש ב-GitHub (Owner)</label>
+        <input id="ghOwner" type="text" placeholder="לדוגמה: your-username" dir="ltr" />
+      </div>
+      <div>
+        <label>שם המאגר (Repository)</label>
+        <input id="ghRepo" type="text" placeholder="לדוגמה: omnibeat-games" dir="ltr" />
+      </div>
+      <div>
+        <label>ענף (Branch)</label>
+        <input id="ghBranch" type="text" value="main" dir="ltr" />
+      </div>
+      <div>
+        <label>GitHub Personal Access Token</label>
+        <input id="ghToken" type="password" placeholder="github_pat_... / ghp_..." dir="ltr" />
+      </div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;">
+      <input id="rememberMe" type="checkbox" checked /> זכור את ההתחברות במכשיר הזה
+    </label>
+    <div id="loginStatus" class="status"></div>
+    <div>
+      <button id="loginBtn" class="btn primary">התחבר ופתח פאנל ניהול</button>
+    </div>
+  </section>
+
+  <!-- DASHBOARD (ONLY AFTER AUTH) -->
+  <div id="dashboard" class="hidden" style="display:flex;flex-direction:column;gap:20px;">
+    <section class="card">
+      <h2>כתובת הקטלוג לחיבור באפליקציה</h2>
+      <div class="url-box" id="catalogUrlBox"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="copyUrlBtn" class="btn primary">העתק כתובת לאפליקציה</button>
+        <button id="refreshCatBtn" class="btn">רענן רשימת משחקים</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 id="formHeading">העלאת משחק חדש / עדכון משחק קיים</h2>
+      <div class="grid2">
+        <div>
+          <label>שם המשחק בעברית *</label>
+          <input id="fTitle" type="text" placeholder="לדוגמה: ביליארד 3D" />
+        </div>
+        <div>
+          <label>שם המשחק באנגלית</label>
+          <input id="fTitleEn" type="text" placeholder="e.g. 3D Pool Master" dir="ltr" />
+        </div>
+        <div>
+          <label>מזהה ייחודי (ID באנגלית ללא רווחים) *</label>
+          <input id="fId" type="text" placeholder="billiards-3d" dir="ltr" />
+        </div>
+        <div>
+          <label>קטגוריה</label>
+          <select id="fCategory">
+            <option value="לוח 3D">לוח 3D</option>
+            <option value="ארקייד">ארקייד</option>
+            <option value="ספורט">ספורט</option>
+            <option value="אקשן">אקשן</option>
+            <option value="פאזל">פאזל</option>
+            <option value="מרוצים">מרוצים</option>
+            <option value="קלפים">קלפים</option>
+          </select>
+        </div>
+        <div>
+          <label>גרסה (העלאת מספר הגרסה מפעילה כפתור עדכון באפליקציה)</label>
+          <input id="fVersion" type="text" value="1.0.0" dir="ltr" />
+        </div>
+        <div>
+          <label>כיוון מסך מועדף באפליקציה</label>
+          <select id="fOrientation">
+            <option value="portrait">לאורך (Portrait)</option>
+            <option value="landscape">לרוחב (Landscape)</option>
+            <option value="auto">חופשי (Auto)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label>תיאור קצר בעברית</label>
+        <textarea id="fDesc" rows="2" placeholder="תיאור המשחק שיופיע בתפריט המשחקים באפליקציה..."></textarea>
+      </div>
+
+      <div class="grid2">
+        <div class="drop">
+          <strong>1. קבצי המשחק (HTML5 / JS / נכסים) *</strong>
+          <p class="hint">בחר קובץ HTML אחד, תיקיית משחק שלמה, או קובץ ZIP. הפאנל מעלה אוטומטית גם את קבצי ההזרמה וגם חבילת <code>bundle.zip</code> להורדה לאופליין!</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <label class="btn" style="margin:0;">בחר קובץ HTML / ZIP<input id="singleOrZipInput" type="file" accept=".html,.htm,.zip" hidden /></label>
+            <label class="btn" style="margin:0;">בחר תיקיית משחק<input id="folderInput" type="file" webkitdirectory directory multiple hidden /></label>
+          </div>
+          <div id="pickedFilesBox" class="file-list hidden"></div>
+        </div>
+
+        <div class="drop">
+          <strong>2. תמונת שער (PNG / JPG / WebP)</strong>
+          <p class="hint">תמונת כרטיס המשחק שמוצגת בתפריט המשחקים באפליקציה ובאתר.</p>
+          <label class="btn" style="margin:0;">בחר תמונת שער<input id="coverInput" type="file" accept="image/png,image/jpeg,image/webp" hidden /></label>
+          <img id="coverPreview" class="thumb hidden" style="width:150px;height:96px;border-radius:12px;" />
+        </div>
+      </div>
+
+      <div id="uploadStatus" class="status"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button id="publishBtn" class="btn primary">פרסם משחק לאתר ולאפליקציה</button>
+        <button id="clearFormBtn" class="btn">נקה טופס</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>משחקים מפורסמים באתר (<span id="gamesCount">0</span>)</h2>
+      <div id="manageList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// PURE-JS ZERO-DEPENDENCY ZIP BUILDER + ZIP EXTRACTOR (CRC32 + Store/Deflate)
+// =====================================================================
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function buildZipBytes(entries) {
+  // entries: [{ path: 'index.html', bytes: Uint8Array }]
+  const te = new TextEncoder();
+  const localParts = [], centralParts = [];
+  let offset = 0;
+  for (const e of entries) {
+    const nameBytes = te.encode(e.path);
+    const data = e.bytes;
+    const crc = crc32(data);
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const ldv = new DataView(lh.buffer);
+    ldv.setUint32(0, 0x04034b50, true);
+    ldv.setUint16(4, 20, true);
+    ldv.setUint16(6, 0x0800, true); // UTF-8
+    ldv.setUint16(8, 0, true);      // STORE (fast & universal)
+    ldv.setUint32(14, crc, true);
+    ldv.setUint32(18, data.length, true);
+    ldv.setUint32(22, data.length, true);
+    ldv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+    localParts.push(lh, data);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cdv = new DataView(ch.buffer);
+    cdv.setUint32(0, 0x02014b50, true);
+    cdv.setUint16(4, 20, true);
+    cdv.setUint16(6, 20, true);
+    cdv.setUint16(8, 0x0800, true);
+    cdv.setUint16(10, 0, true);
+    cdv.setUint32(16, crc, true);
+    cdv.setUint32(20, data.length, true);
+    cdv.setUint32(24, data.length, true);
+    cdv.setUint16(28, nameBytes.length, true);
+    cdv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    centralParts.push(ch);
+
+    offset += lh.length + data.length;
+  }
+  const centralSize = centralParts.reduce((s, a) => s + a.length, 0);
+  const eocd = new Uint8Array(22);
+  const edv = new DataView(eocd.buffer);
+  edv.setUint32(0, 0x06054b50, true);
+  edv.setUint16(8, entries.length, true);
+  edv.setUint16(10, entries.length, true);
+  edv.setUint32(12, centralSize, true);
+  edv.setUint32(16, offset, true);
+
+  const total = offset + centralSize + 22;
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const part of localParts) { out.set(part, p); p += part.length; }
+  for (const part of centralParts) { out.set(part, p); p += part.length; }
+  out.set(eocd, p);
+  return out;
+}
+
+async function extractZipBytes(zipUint8) {
+  const dv = new DataView(zipUint8.buffer, zipUint8.byteOffset, zipUint8.byteLength);
+  let eocdPos = -1;
+  for (let i = zipUint8.length - 22; i >= Math.max(0, zipUint8.length - 65558); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocdPos = i; break; }
+  }
+  if (eocdPos < 0) throw new Error('קובץ ZIP אינו תקין.');
+  const totalEntries = dv.getUint16(eocdPos + 10, true);
+  let cdPos = dv.getUint32(eocdPos + 16, true);
+  const td = new TextDecoder('utf-8');
+  const rawEntries = [];
+  for (let i = 0; i < totalEntries; i++) {
+    if (dv.getUint32(cdPos, true) !== 0x02014b50) break;
+    const method = dv.getUint16(cdPos + 10, true);
+    const compSize = dv.getUint32(cdPos + 20, true);
+    const nameLen = dv.getUint16(cdPos + 28, true);
+    const extraLen = dv.getUint16(cdPos + 30, true);
+    const cmtLen = dv.getUint16(cdPos + 32, true);
+    const localOff = dv.getUint32(cdPos + 42, true);
+    const name = td.decode(zipUint8.subarray(cdPos + 46, cdPos + 46 + nameLen)).replace(/\\/g, '/').replace(/^\/+/, '');
+    cdPos += 46 + nameLen + extraLen + cmtLen;
+    if (!name || name.endsWith('/') || name.includes('..') || name.startsWith('__MACOSX/')) continue;
+
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const compData = zipUint8.subarray(dataStart, dataStart + compSize);
+    let plain;
+    if (method === 0) {
+      plain = new Uint8Array(compData);
+    } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+      const ds = new DecompressionStream('deflate-raw');
+      const w = ds.writable.getWriter();
+      w.write(compData); w.close();
+      const ab = await new Response(ds.readable).arrayBuffer();
+      plain = new Uint8Array(ab);
+    } else {
+      throw new Error('הדפדפן לא תומך בפריסת ZIP דחוס. נא להעלות תיקייה או להשתמש ב-Chrome עדכני.');
+    }
+    rawEntries.push({ path: name, bytes: plain });
+  }
+  // Strip common single top folder if zip wrapped everything inside one folder
+  const firstSegs = new Set(rawEntries.map(e => e.path.includes('/') ? e.path.split('/')[0] : ''));
+  if (firstSegs.size === 1) {
+    const only = [...firstSegs][0];
+    if (only && rawEntries.some(e => e.path === only + '/index.html')) {
+      return rawEntries.map(e => ({ path: e.path.slice(only.length + 1), bytes: e.bytes }));
+    }
+  }
+  return rawEntries;
+}
+
+function uint8ToBase64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+// =====================================================================
+// AUTH & GITHUB REST / GIT DATA API
+// =====================================================================
+const STORAGE_KEY = 'omnibeat_games_admin_auth_v1';
+let auth = { owner: '', repo: '', branch: 'main', token: '' };
+let catalogData = { portalName: 'OmniBeat Games Cloud', updatedAt: '', games: [] };
+let stagedFiles = [];      // [{ path, bytes }]
+let stagedCover = null;    // { ext, bytes }
+let editingGameId = null;
+
+// Auto-detect owner & repo if hosted on *.github.io/<repo>/
+(() => {
+  const m = window.location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
+  if (m) {
+    document.getElementById('ghOwner').value = m[1];
+    const seg = window.location.pathname.split('/').filter(Boolean)[0];
+    if (seg && !seg.endsWith('.html')) document.getElementById('ghRepo').value = seg;
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && saved.token) {
+      document.getElementById('ghOwner').value = saved.owner || '';
+      document.getElementById('ghRepo').value = saved.repo || '';
+      document.getElementById('ghBranch').value = saved.branch || 'main';
+      document.getElementById('ghToken').value = saved.token || '';
+    }
+  } catch (e) {}
+})();
+
+function setStatus(id, msg, kind = '') {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status' + (kind ? ' ' + kind : '');
+  el.style.display = msg ? 'block' : 'none';
+}
+
+async function ghApi(path, opts = {}) {
+  const res = await fetch('https://api.github.com' + path, {
+    ...opts,
+    headers: {
+      'Authorization': 'Bearer ' + auth.token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(opts.headers || {})
+    }
+  });
+  const txt = await res.text();
+  let json = {};
+  try { json = txt ? JSON.parse(txt) : {}; } catch (e) {}
+  if (!res.ok) throw new Error(json.message || `GitHub HTTP ${res.status}`);
+  return json;
+}
+
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  auth.owner = document.getElementById('ghOwner').value.trim();
+  auth.repo = document.getElementById('ghRepo').value.trim();
+  auth.branch = document.getElementById('ghBranch').value.trim() || 'main';
+  auth.token = document.getElementById('ghToken').value.trim();
+  if (!auth.owner || !auth.repo || !auth.token) {
+    setStatus('loginStatus', 'יש למלא שם משתמש, שם מאגר ו-Token.', 'err'); return;
+  }
+  setStatus('loginStatus', 'מאמת הרשאות בעלים מול GitHub...');
+  try {
+    const [user, repoInfo] = await Promise.all([
+      ghApi('/user'),
+      ghApi(`/repos/${auth.owner}/${auth.repo}`)
+    ]);
+    if (!repoInfo.permissions || !repoInfo.permissions.push) {
+      throw new Error('לחשבון הזה אין הרשאת כתיבה (Write) למאגר הזה.');
+    }
+    if (document.getElementById('rememberMe').checked) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(auth));
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+    document.getElementById('userBadge').innerHTML = `<img src="${user.avatar_url}" alt="" /> <span>${user.login}</span>`;
+    document.getElementById('userBadge').classList.remove('hidden');
+    document.getElementById('logoutBtn').classList.remove('hidden');
+    document.getElementById('loginCard').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+    const pagesUrl = `https://${auth.owner}.github.io/${auth.repo}/catalog.json`;
+    document.getElementById('catalogUrlBox').textContent = pagesUrl;
+    await loadRemoteCatalog();
+  } catch (err) {
+    setStatus('loginStatus', 'התחברות נכשלה: ' + err.message, 'err');
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+});
+
+document.getElementById('copyUrlBtn').addEventListener('click', () => {
+  const url = document.getElementById('catalogUrlBox').textContent;
+  navigator.clipboard.writeText(url).then(() => setStatus('uploadStatus', 'הכתובת הועתקה! הדבק אותה ב-"מקורות משחקים" באפליקציה.', 'ok'));
+});
+
+async function loadRemoteCatalog() {
+  try {
+    const file = await ghApi(`/repos/${auth.owner}/${auth.repo}/contents/catalog.json?ref=${encodeURIComponent(auth.branch)}`);
+    const raw = new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
+    catalogData = JSON.parse(raw);
+    if (!Array.isArray(catalogData.games)) catalogData.games = [];
+  } catch (e) {
+    catalogData = { portalName: 'OmniBeat Games Cloud', updatedAt: '', games: [] };
+  }
+  renderManageList();
+}
+document.getElementById('refreshCatBtn').addEventListener('click', loadRemoteCatalog);
+
+function renderManageList() {
+  const listEl = document.getElementById('manageList');
+  document.getElementById('gamesCount').textContent = String(catalogData.games.length);
+  listEl.innerHTML = '';
+  if (!catalogData.games.length) {
+    listEl.innerHTML = '<div class="hint">אין עדיין משחקים בקטלוג. העלה את המשחק הראשון למעלה!</div>';
+    return;
+  }
+  catalogData.games.forEach(g => {
+    const row = document.createElement('div');
+    row.className = 'game-row';
+    const basePages = `https://${auth.owner}.github.io/${auth.repo}/`;
+    const cov = g.coverUrl ? (g.coverUrl.startsWith('http') ? g.coverUrl : basePages + g.coverUrl) : '';
+    row.innerHTML = `
+      <div class="game-row-info">
+        <img class="thumb" src="${cov}" onerror="this.style.opacity='0.2'" />
+        <div>
+          <div style="font-weight:800;font-size:14.5px;">${g.title} <span style="color:var(--accent);font-size:12px;">v${g.version || '1.0'}</span></div>
+          <div class="hint">${g.id} • ${g.category || ''} • ${g.sizeMb || 0} MB</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn edit-btn">ערוך / עדכן</button>
+        <button class="btn danger del-btn">מחק</button>
+      </div>`;
+    row.querySelector('.edit-btn').onclick = () => {
+      editingGameId = g.id;
+      document.getElementById('formHeading').textContent = 'עריכת / עדכון משחק: ' + g.title;
+      document.getElementById('fId').value = g.id;
+      document.getElementById('fTitle').value = g.title || '';
+      document.getElementById('fTitleEn').value = g.titleEn || '';
+      document.getElementById('fCategory').value = g.category || 'ארקייד';
+      document.getElementById('fDesc').value = g.description || '';
+      document.getElementById('fOrientation').value = g.orientation || 'portrait';
+      // Auto-suggest next patch version
+      const parts = (g.version || '1.0.0').split('.').map(n => parseInt(n, 10) || 0);
+      while (parts.length < 3) parts.push(0);
+      parts[2]++;
+      document.getElementById('fVersion').value = parts.join('.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setStatus('uploadStatus', 'נטען לעריכה. אפשר לעדכן פרטים בלבד או לבחור קבצי משחק חדשים וללחוץ פרסם.', '');
+    };
+    row.querySelector('.del-btn').onclick = async () => {
+      if (!confirm(`למחוק את "${g.title}" מהקטלוג?`)) return;
+      await deleteGameFromCatalog(g.id);
+    };
+    listEl.appendChild(row);
+  });
+}
+
+// Auto-slug from English title
+document.getElementById('fTitleEn').addEventListener('input', e => {
+  if (!editingGameId) {
+    document.getElementById('fId').value = e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+});
+
+function showStagedFiles() {
+  const box = document.getElementById('pickedFilesBox');
+  if (!stagedFiles.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const kb = (stagedFiles.reduce((s, f) => s + f.bytes.length, 0) / 1024).toFixed(1);
+  box.innerHTML = `<b>נבחרו ${stagedFiles.length} קבצים (${kb} KB):</b><br>` +
+    stagedFiles.slice(0, 12).map(f => `• ${f.path}`).join('<br>') +
+    (stagedFiles.length > 12 ? `<br>... ועוד ${stagedFiles.length - 12} קבצים` : '');
+}
+
+document.getElementById('singleOrZipInput').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (file.name.toLowerCase().endsWith('.zip')) {
+    try {
+      setStatus('uploadStatus', 'פורס קובץ ZIP לבדיקה...');
+      stagedFiles = await extractZipBytes(buf);
+      if (!stagedFiles.some(f => f.path.toLowerCase() === 'index.html')) {
+        throw new Error('חובה שיהיה קובץ index.html בשורש ה-ZIP.');
+      }
+      setStatus('uploadStatus', 'קובץ ה-ZIP מוכן לפרסום!', 'ok');
+    } catch (err) {
+      stagedFiles = [];
+      setStatus('uploadStatus', err.message, 'err');
+    }
+  } else {
+    stagedFiles = [{ path: 'index.html', bytes: buf }];
+    setStatus('uploadStatus', 'קובץ המשחק (index.html) נטען ומוכן לפרסום!', 'ok');
+  }
+  showStagedFiles();
+});
+
+document.getElementById('folderInput').addEventListener('change', async e => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  stagedFiles = [];
+  for (const f of files) {
+    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+    const cleanRel = rel.includes('/') ? rel.substring(rel.indexOf('/') + 1) : rel;
+    if (!cleanRel || cleanRel.startsWith('.')) continue;
+    stagedFiles.push({ path: cleanRel, bytes: new Uint8Array(await f.arrayBuffer()) });
+  }
+  if (!stagedFiles.some(f => f.path.toLowerCase() === 'index.html')) {
+    setStatus('uploadStatus', 'שים לב: לא נמצא קובץ index.html בתיקייה שנבחרה.', 'err');
+  } else {
+    setStatus('uploadStatus', `נטענו ${stagedFiles.length} קבצים מהתיקייה!`, 'ok');
+  }
+  showStagedFiles();
+});
+
+document.getElementById('coverInput').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+  stagedCover = { ext, bytes: new Uint8Array(await file.arrayBuffer()) };
+  const prev = document.getElementById('coverPreview');
+  prev.src = URL.createObjectURL(file);
+  prev.classList.remove('hidden');
+});
+
+document.getElementById('clearFormBtn').addEventListener('click', () => {
+  editingGameId = null; stagedFiles = []; stagedCover = null;
+  document.getElementById('formHeading').textContent = 'העלאת משחק חדש / עדכון משחק קיים';
+  ['fId','fTitle','fTitleEn','fDesc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fVersion').value = '1.0.0';
+  document.getElementById('pickedFilesBox').classList.add('hidden');
+  document.getElementById('coverPreview').classList.add('hidden');
+  setStatus('uploadStatus', '');
+});
+
+// Single Atomic Git Commit via GitHub Git Data API
+async function commitFilesAtomically(filesToUpload, commitMessage) {
+  const ref = await ghApi(`/repos/${auth.owner}/${auth.repo}/git/ref/heads/${encodeURIComponent(auth.branch)}`);
+  const parentSha = ref.object.sha;
+  const parentCommit = await ghApi(`/repos/${auth.owner}/${auth.repo}/git/commits/${parentSha}`);
+  const baseTreeSha = parentCommit.tree.sha;
+
+  const treeItems = [];
+  for (let i = 0; i < filesToUpload.length; i++) {
+    const f = filesToUpload[i];
+    setStatus('uploadStatus', `מעלה קובץ ${i + 1} מתוך ${filesToUpload.length}: ${f.repoPath}...`);
+    const blob = await ghApi(`/repos/${auth.owner}/${auth.repo}/git/blobs`, {
+      method: 'POST',
+      body: JSON.stringify({ content: uint8ToBase64(f.bytes), encoding: 'base64' })
+    });
+    treeItems.push({ path: f.repoPath, mode: '100644', type: 'blob', sha: blob.sha });
+  }
+
+  setStatus('uploadStatus', 'יוצר Commit מאוחד ומעדכן את האתר...');
+  const newTree = await ghApi(`/repos/${auth.owner}/${auth.repo}/git/trees`, {
+    method: 'POST',
+    body: JSON.stringify({ base_tree: baseTreeSha, tree: treeItems })
+  });
+  const newCommit = await ghApi(`/repos/${auth.owner}/${auth.repo}/git/commits`, {
+    method: 'POST',
+    body: JSON.stringify({ message: commitMessage, tree: newTree.sha, parents: [parentSha] })
+  });
+  await ghApi(`/repos/${auth.owner}/${auth.repo}/git/refs/heads/${encodeURIComponent(auth.branch)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ sha: newCommit.sha, force: false })
+  });
+}
+
+document.getElementById('publishBtn').addEventListener('click', async () => {
+  const id = document.getElementById('fId').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+  const title = document.getElementById('fTitle').value.trim();
+  const titleEn = document.getElementById('fTitleEn').value.trim() || title;
+  const category = document.getElementById('fCategory').value;
+  const version = document.getElementById('fVersion').value.trim() || '1.0.0';
+  const orientation = document.getElementById('fOrientation').value;
+  const desc = document.getElementById('fDesc').value.trim();
+
+  if (!id || !title) { setStatus('uploadStatus', 'חובה למלא שם משחק בעברית ומזהה (ID) באנגלית.', 'err'); return; }
+  const existing = catalogData.games.find(g => g.id === id);
+  if (!existing && !stagedFiles.length) {
+    setStatus('uploadStatus', 'יש לבחור קובץ HTML, תיקיית משחק או ZIP עבור משחק חדש.', 'err'); return;
+  }
+
+  const btn = document.getElementById('publishBtn');
+  btn.disabled = true;
+  try {
+    const toUpload = [];
+    let sizeMb = existing ? (existing.sizeMb || 0.1) : 0.1;
+    let coverPath = existing ? (existing.coverUrl || '') : '';
+
+    if (stagedFiles.length) {
+      stagedFiles.forEach(f => {
+        toUpload.push({ repoPath: `games/${id}/${f.path}`, bytes: f.bytes });
+      });
+      setStatus('uploadStatus', 'אורז חבילת אופליין (bundle.zip)...');
+      const zipBytes = buildZipBytes(stagedFiles);
+      toUpload.push({ repoPath: `games/${id}/bundle.zip`, bytes: zipBytes });
+      sizeMb = Math.max(0.05, Math.round((zipBytes.length / (1024 * 1024)) * 100) / 100);
+    }
+
+    if (stagedCover) {
+      coverPath = `games/${id}/cover.${stagedCover.ext}`;
+      toUpload.push({ repoPath: coverPath, bytes: stagedCover.bytes });
+    }
+
+    const entry = {
+      id,
+      title,
+      titleEn,
+      description: desc,
+      descriptionEn: desc,
+      category,
+      version,
+      sizeMb,
+      orientation,
+      coverUrl: coverPath,
+      playUrl: `games/${id}/index.html`,
+      offlineZipUrl: `games/${id}/bundle.zip`,
+      featured: existing ? !!existing.featured : false
+    };
+
+    const nextGames = catalogData.games.filter(g => g.id !== id);
+    nextGames.unshift(entry);
+    catalogData.updatedAt = new Date().toISOString();
+    catalogData.games = nextGames;
+
+    const catBytes = new TextEncoder().encode(JSON.stringify(catalogData, null, 2));
+    toUpload.push({ repoPath: 'catalog.json', bytes: catBytes });
+
+    await commitFilesAtomically(toUpload, `Publish game: ${id} v${version}`);
+    stagedFiles = []; stagedCover = null; editingGameId = null;
+    document.getElementById('pickedFilesBox').classList.add('hidden');
+    document.getElementById('coverPreview').classList.add('hidden');
+    renderManageList();
+    setStatus('uploadStatus', `המשחק "${title}" פורסם בהצלחה! תוך כדקה הוא יופיע ב-GitHub Pages ובאפליקציה.`, 'ok');
+  } catch (err) {
+    setStatus('uploadStatus', 'שגיאה בפרסום: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function deleteGameFromCatalog(gameId) {
+  try {
+    catalogData.games = catalogData.games.filter(g => g.id !== gameId);
+    catalogData.updatedAt = new Date().toISOString();
+    const catBytes = new TextEncoder().encode(JSON.stringify(catalogData, null, 2));
+    await commitFilesAtomically([{ repoPath: 'catalog.json', bytes: catBytes }], `Remove game: ${gameId}`);
+    renderManageList();
+    setStatus('uploadStatus', `המשחק ${gameId} הוסר מהקטלוג בהצלחה.`, 'ok');
+  } catch (err) {
+    setStatus('uploadStatus', 'שגיאה במחיקה: ' + err.message, 'err');
+  }
+}
+</script>
+</body>
+</html>
