@@ -132,35 +132,35 @@
   // --------------------------------------------------------------------------
   const SPRITES = {};
   const SPRITE_LIST = [
-    ['ball_0', 'sprites/ball_0.png'],
-    ['ball_1', 'sprites/ball_1.png'],
-    ['ball_2', 'sprites/ball_2.png'],
-    ['ball_3', 'sprites/ball_3.png'],
-    ['ball_4', 'sprites/ball_4.png'],
-    ['ball_5', 'sprites/ball_5.png'],
+    ['ball_atlas', 'sprites/ball_atlas.png'],
     ['glove_l', 'sprites/glove_left.png'],
     ['glove_r', 'sprites/glove_right.png'],
+    ['glove_l_catch', 'sprites/glove_left_catch.png'],
+    ['glove_r_catch', 'sprites/glove_right_catch.png'],
     ['striker_atlas_0', 'sprites/striker_atlas_0.png'],
     ['striker_atlas_1', 'sprites/striker_atlas_1.png'],
-    ['ad_0', 'sprites/ad_0_omnibeat.png'],
-    ['ad_1', 'sprites/ad_1_adidas.png'],
-    ['ad_2', 'sprites/ad_2_playstation.png'],
-    ['ad_3', 'sprites/ad_3_omnibeat_suite.png'],
-    ['ad_4', 'sprites/ad_4_emirates.png'],
-    ['ad_5', 'sprites/ad_5_mastercard.png'],
-    ['stad_night', 'sprites/stadium_night.png'],
-    ['stad_sunset', 'sprites/stadium_sunset.png'],
-    ['stad_day', 'sprites/stadium_day.png'],
-    ['grass', 'sprites/grass_turf.png']
+    ['ads_atlas_0', 'sprites/ads_atlas_0.jpg'],
+    ['ads_atlas_1', 'sprites/ads_atlas_1.jpg'],
+    ['ads_atlas_2', 'sprites/ads_atlas_2.jpg'],
+    ['stad_night', 'sprites/stadium_night.jpg'],
+    ['stad_sunset', 'sprites/stadium_sunset.jpg'],
+    ['stad_day', 'sprites/stadium_day.jpg'],
+    ['grass', 'sprites/grass_turf.jpg'],
+    ['prop_tv', 'sprites/prop_tv_camera.png'],
+    ['prop_phot', 'sprites/prop_photographer.png']
   ];
-  const AD_KEYS = ['ad_0', 'ad_1', 'ad_2', 'ad_3', 'ad_4', 'ad_5'];
+  const BALL_ATLAS = { cols: 6, rows: 2, cellSize: 152, count: 12 };
+  const AD_ATLAS = { perAtlas: 12, count: 36, w: 768, h: 108 };
   const AD_GLOW_COLS = [
-    'rgba(116, 178, 255,', // OmniBeat cyan-violet
-    'rgba(226, 232, 240,', // adidas crisp white
-    'rgba(56, 168, 255,',  // PlayStation blue
-    'rgba(192, 132, 252,', // OmniBeat Suite violet-cyan
-    'rgba(239, 68, 68,',   // Emirates crimson
-    'rgba(245, 158, 11,'   // mastercard warm gold
+    'rgba(116, 178, 255,', 'rgba(226, 232, 240,', 'rgba(249, 115, 22,', 'rgba(56, 168, 255,',
+    'rgba(239, 68, 68,',   'rgba(245, 158, 11,',  'rgba(203, 213, 225,', 'rgba(250, 204, 21,',
+    'rgba(30, 215, 96,',   'rgba(192, 132, 252,', 'rgba(245, 200, 66,',  'rgba(239, 68, 68,',
+    'rgba(180, 46, 108,',  'rgba(56, 189, 248,',  'rgba(132, 204, 22,',  'rgba(56, 189, 248,',
+    'rgba(249, 115, 22,',  'rgba(234, 198, 92,',  'rgba(52, 211, 153,',  'rgba(74, 222, 128,',
+    'rgba(163, 255, 18,',  'rgba(56, 189, 248,',  'rgba(226, 232, 240,', 'rgba(239, 68, 68,',
+    'rgba(240, 198, 92,',  'rgba(239, 68, 68,',   'rgba(250, 204, 21,',  'rgba(56, 232, 255,',
+    'rgba(247, 182, 24,',  'rgba(240, 202, 114,', 'rgba(239, 68, 68,',   'rgba(96, 165, 250,',
+    'rgba(239, 68, 68,',   'rgba(249, 115, 22,',  'rgba(250, 204, 21,',  'rgba(34, 197, 94,'
   ];
   for (const [k, src] of SPRITE_LIST) {
     const im = new Image();
@@ -1040,7 +1040,7 @@
     const dt = state.slowMoTimer > 0 ? rawDt * 0.34 : rawDt;
 
     // Scroll OmniBeat LED boards continuously (even on title/pause for live stadium feel!)
-    state.ledScroll = (state.ledScroll + rawDt * 0.085) % AD_KEYS.length;
+    state.ledScroll = (state.ledScroll + rawDt * 0.145) % AD_ATLAS.count;
 
     // Decay visual effects
     state.shake = Math.max(0, state.shake - rawDt * 3.0);
@@ -1169,7 +1169,7 @@
       // Dynamic 3D rotation spin animation
       const spinSpd = 10 + Math.abs(b.ax) * 2.2 + Math.abs(b.vz) * 0.4;
       b.spinAngle += spinSpd * dt;
-      b.spinPhase = Math.floor(b.spinAngle * 2.4) % 6;
+      b.spinPhase = Math.floor(b.spinAngle * 3.2) % BALL_ATLAS.count;
 
       if (state.showTrail) {
         b.trail.push({ x: b.x, y: b.y, z: b.z });
@@ -1266,7 +1266,7 @@
           b.vx *= 0.65;
         }
         b.spinAngle += 6 * dt;
-        b.spinPhase = Math.floor(b.spinAngle * 2.4) % 6;
+        b.spinPhase = Math.floor(b.spinAngle * 3.2) % BALL_ATLAS.count;
       }
 
       state.phaseTimer -= rawDt;
@@ -1400,68 +1400,119 @@
       }
     }
 
-    // 4. 6-BRAND SCROLLING STADIUM PERIMETER LED WALL (Official OmniBeat + adidas + PlayStation + Emirates + mastercard!)
-    const ledH = Math.max(40, Math.min(62, CH * 0.132));
+    // 4. 36-BRAND SCROLLING STADIUM PERIMETER LED WALL (3 Compact Atlases: OmniBeat x4 + 32 Global Brands!)
+    const ledH = Math.max(38, Math.min(58, CH * 0.126));
     const ledTopY = horY - ledH;
-    const activeBrandIdx = Math.floor(state.ledScroll + 0.35) % AD_KEYS.length;
+    const activeBrandIdx = Math.floor(state.ledScroll + 0.35) % AD_ATLAS.count;
     const activeGlowPrefix = AD_GLOW_COLS[activeBrandIdx] || AD_GLOW_COLS[0];
     const ledReflect = ctx.createLinearGradient(0, horY, 0, horY + 34);
-    ledReflect.addColorStop(0, `${activeGlowPrefix} ${(0.28 * atm.ledGlow).toFixed(3)})`);
+    ledReflect.addColorStop(0, `${activeGlowPrefix} ${(0.30 * atm.ledGlow).toFixed(3)})`);
     ledReflect.addColorStop(1, `${activeGlowPrefix} 0)`);
 
-    if (spriteReady('ad_0')) {
+    if (spriteReady('ads_atlas_0')) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, ledTopY, CW, ledH);
       ctx.clip();
-      const tileW = Math.max(CW * 0.92, ledH * 6.8);
-      const totalSpan = tileW * AD_KEYS.length;
-      const offsetPx = (state.ledScroll * tileW) % totalSpan;
-      // Draw seamless scrolling loop of all 6 stadium sponsor boards!
-      for (let i = -1; i <= AD_KEYS.length + 1; i++) {
-        let xPos = i * tileW - offsetPx + panOffX * 0.6;
-        if (xPos + tileW < -40) xPos += totalSpan;
-        if (xPos > CW + 40 || xPos + tileW < -40) continue;
-        const idx = ((i % AD_KEYS.length) + AD_KEYS.length) % AD_KEYS.length;
-        const k = AD_KEYS[idx];
-        if (spriteReady(k)) {
-          ctx.drawImage(SPRITES[k], xPos, ledTopY, tileW, ledH);
-          // Thin dark physical LED panel divider seam
-          ctx.fillStyle = 'rgba(4, 8, 16, 0.72)';
+      const tileW = Math.max(CW * 0.88, ledH * 6.8);
+      const baseIdx = Math.floor(state.ledScroll);
+      const fracOff = (state.ledScroll - baseIdx) * tileW;
+      // Only draw the 4 visible boards in viewport (O(1) super-fast even with 36 brands!)
+      for (let d = -1; d <= 2; d++) {
+        const xPos = d * tileW - fracOff + panOffX * 0.6;
+        if (xPos > CW + 30 || xPos + tileW < -30) continue;
+        const bIdx = ((baseIdx + d) % AD_ATLAS.count + AD_ATLAS.count) % AD_ATLAS.count;
+        const atlasIdx = Math.floor(bIdx / AD_ATLAS.perAtlas);
+        const rowIdx = bIdx % AD_ATLAS.perAtlas;
+        const aKey = 'ads_atlas_' + atlasIdx;
+        if (spriteReady(aKey)) {
+          ctx.drawImage(
+            SPRITES[aKey],
+            0, rowIdx * AD_ATLAS.h, AD_ATLAS.w, AD_ATLAS.h,
+            xPos, ledTopY, tileW, ledH
+          );
+          ctx.fillStyle = 'rgba(4, 8, 16, 0.78)';
           ctx.fillRect(xPos, ledTopY, 2, ledH);
         }
       }
       if (atm.ledGlow < 0.95) {
-        ctx.fillStyle = `rgba(0, 0, 0, ${(1 - atm.ledGlow) * 0.32})`;
+        ctx.fillStyle = `rgba(0, 0, 0, ${(1 - atm.ledGlow) * 0.28})`;
         ctx.fillRect(0, ledTopY, CW, ledH);
       }
       ctx.restore();
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.42)';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
       ctx.fillRect(0, ledTopY - 1.5, CW, 1.5);
-      ctx.fillStyle = 'rgba(5, 10, 18, 0.80)';
+      ctx.fillStyle = 'rgba(5, 10, 18, 0.85)';
       ctx.fillRect(0, horY, CW, 2.5);
     }
 
-    // 5. Perspective Mowed Grass Pitch (z = ledZ down to bottom of screen!)
-    const pitchBands = 10;
-    for (let i = 0; i < pitchBands; i++) {
-      const z0 = GOAL.ledZ * (1 - i / pitchBands);
-      const z1 = GOAL.ledZ * (1 - (i + 1) / pitchBands);
-      const y0 = project3D(0, 0, z0).y;
-      const y1 = i === pitchBands - 1 ? CH : project3D(0, 0, z1).y;
-      ctx.fillStyle = i % 2 === 0 ? atm.grassA : atm.grassB;
-      ctx.fillRect(0, y0, CW, Math.max(1, y1 - y0 + 1));
-    }
-    // Subtle grass grain texture overlay
+    // 5. Photorealistic FIFA Mowed Grass Pitch (perspective-mapped real turf photography + atmospheric tint!)
     if (spriteReady('grass')) {
+      const pitchH = Math.max(1, CH - horY + 2);
+      ctx.drawImage(SPRITES.grass, panOffX * 0.4 - 16, horY, CW + 32, pitchH);
+      // Subtle atmosphere lighting tint on the real grass (cool floodlight night / warm sunset / bright day)
+      const grassTint = ctx.createLinearGradient(0, horY, 0, CH);
+      if (state.atmos === 'night') {
+        grassTint.addColorStop(0, 'rgba(6, 24, 34, 0.34)');
+        grassTint.addColorStop(0.5, 'rgba(6, 28, 20, 0.14)');
+        grassTint.addColorStop(1, 'rgba(4, 14, 18, 0.30)');
+      } else if (state.atmos === 'sunset') {
+        grassTint.addColorStop(0, 'rgba(120, 48, 24, 0.24)');
+        grassTint.addColorStop(0.6, 'rgba(60, 26, 12, 0.08)');
+        grassTint.addColorStop(1, 'rgba(18, 12, 22, 0.22)');
+      } else {
+        grassTint.addColorStop(0, 'rgba(255, 255, 235, 0.08)');
+        grassTint.addColorStop(1, 'rgba(8, 28, 16, 0.10)');
+      }
+      ctx.fillStyle = grassTint;
+      ctx.fillRect(0, horY, CW, pitchH);
+    } else {
+      ctx.fillStyle = atm.grassA;
+      ctx.fillRect(0, horY, CW, CH - horY);
+    }
+    // Dynamic brand-colored LED reflection glow cast onto edge of turf!
+    ctx.fillStyle = ledReflect;
+    ctx.fillRect(0, horY, CW, 34);
+
+    // 5b. Photorealistic Sideline Broadcast TV Camera (Left) & Kneeling Sports Photographer (Right)!
+    if (spriteReady('prop_tv')) {
+      const tvP = project3D(-4.15, 0, GOAL.ledZ - 0.55);
+      const tvH = Math.max(38, tvP.syScale * 1.48);
+      const tvW = tvH * (SPRITES.prop_tv.naturalWidth / Math.max(1, SPRITES.prop_tv.naturalHeight));
       ctx.save();
-      ctx.globalAlpha = 0.16;
-      ctx.drawImage(SPRITES.grass, 0, horY, CW, CH - horY);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(tvP.x, tvP.y + 1, tvW * 0.42, tvW * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(SPRITES.prop_tv, tvP.x - tvW * 0.5, tvP.y - tvH * 0.96, tvW, tvH);
+      // Live pulsing red broadcast On-Air tally light!
+      const recPulse = 0.55 + 0.45 * Math.sin(nowSec * 5.2);
+      ctx.fillStyle = `rgba(255, 45, 55, ${recPulse.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(tvP.x + tvW * 0.04, tvP.y - tvH * 0.84, 3.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
-    // LED reflection glow cast onto edge of turf
-    ctx.fillStyle = ledReflect;
-    ctx.fillRect(0, horY, CW, 28);
+    if (spriteReady('prop_phot')) {
+      const phP = project3D(4.25, 0, GOAL.ledZ - 0.65);
+      const phH = Math.max(34, phP.syScale * 1.24);
+      const phW = phH * (SPRITES.prop_phot.naturalWidth / Math.max(1, SPRITES.prop_phot.naturalHeight));
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(phP.x, phP.y + 1, phW * 0.40, phW * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(SPRITES.prop_phot, phP.x - phW * 0.5, phP.y - phH * 0.96, phW, phH);
+      // Camera lens strobe flash right when you make a heroic save!
+      if (state.keeper.impactFlash > 0.45) {
+        const fa = (state.keeper.impactFlash - 0.45) / 0.55;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(fa * 0.92).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(phP.x - phW * 0.36, phP.y - phH * 0.78, 6 + fa * 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // 6. Crisp Chalk Pitch Lines (Goal Line, 6-Yard Box, 18-Yard Penalty Area, Penalty Arc & Spot!)
     ctx.save();
@@ -1539,12 +1590,18 @@
       ctx.fill();
       ctx.restore();
 
-      const bKey = 'ball_' + (b.spinPhase % 6);
-      if (spriteReady(bKey)) {
+      if (spriteReady('ball_atlas')) {
+        const bIdx = ((b.spinPhase | 0) % BALL_ATLAS.count + BALL_ATLAS.count) % BALL_ATLAS.count;
+        const bc = bIdx % BALL_ATLAS.cols;
+        const br = Math.floor(bIdx / BALL_ATLAS.cols);
         ctx.save();
         ctx.translate(bAir.x, bAir.y);
-        ctx.rotate(b.spinAngle * 0.45);
-        ctx.drawImage(SPRITES[bKey], -bSize * 0.5, -bSize * 0.5, bSize, bSize);
+        ctx.rotate(b.spinAngle * 0.38);
+        ctx.drawImage(
+          SPRITES.ball_atlas,
+          bc * BALL_ATLAS.cellSize, br * BALL_ATLAS.cellSize, BALL_ATLAS.cellSize, BALL_ATLAS.cellSize,
+          -bSize * 0.5, -bSize * 0.5, bSize, bSize
+        );
         ctx.restore();
       }
     };
@@ -1675,9 +1732,10 @@
       ctx.drawImage(SPRITES[sprKey], -glSize * 0.5, -glSize * 0.5, glSize, glSize);
       ctx.restore();
     };
+    const useCatchGlove = kp.catchGrip > 0.3 || kp.impactFlash > 0.15;
     const tiltY = Math.sin(kp.diveTilt) * sep * 0.45;
-    drawGlove('glove_l', -sep, -tiltY, -0.14 + kp.catchGrip * 0.12);
-    drawGlove('glove_r',  sep,  tiltY,  0.14 - kp.catchGrip * 0.12);
+    drawGlove(useCatchGlove && spriteReady('glove_l_catch') ? 'glove_l_catch' : 'glove_l', -sep, -tiltY, -0.14 + kp.catchGrip * 0.12);
+    drawGlove(useCatchGlove && spriteReady('glove_r_catch') ? 'glove_r_catch' : 'glove_r',  sep,  tiltY,  0.14 - kp.catchGrip * 0.12);
 
     // Draw ball IN FRONT of gloves when caught or right at/behind goal plane (z <= 0.12)
     if (b.z <= 0.12) drawBall();
