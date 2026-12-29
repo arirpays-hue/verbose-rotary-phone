@@ -132,16 +132,156 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.manifest = null;
+      this.buffers = {};      // key -> { buffer, offset, dur, gain }
+      this.htmlFallback = {}; // key -> url (if CORS prevents WebAudio fetch)
+      this.loadingStarted = false;
+      this.isOfflineHost = (location.hostname === 'omnibeat-offline.local');
+      this.preloadManifest();
     }
-    unlock() {
+
+    ensureContext() {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) this.ctx = new AC();
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+
+    unlock() {
+      const c = this.ensureContext();
+      if (c && c.state === 'suspended') {
+        c.resume().catch(() => {});
+      }
+      if (!this.loadingStarted) {
+        this.preloadManifest();
+      } else if (this.manifest && Object.keys(this.buffers).length === 0) {
+        this.loadAllFromManifest(this.manifest);
       }
     }
+
+    preloadManifest() {
+      if (this.loadingStarted) return;
+      this.loadingStarted = true;
+      fetch('sounds.json?v=2.1')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((mf) => {
+          if (!mf) return;
+          this.manifest = mf;
+          this.loadAllFromManifest(mf);
+        })
+        .catch(() => {});
+    }
+
+    async loadAllFromManifest(mf) {
+      const entries = Object.entries(mf);
+      for (const [key, cfg] of entries) {
+        if (this.buffers[key]) continue;
+        const candidates = [];
+        // Prefer local downloaded sound first (instant 0ms offline!), then remote studio CDN URLs
+        if (cfg.local) candidates.push(cfg.local);
+        if (!this.isOfflineHost && Array.isArray(cfg.urls)) {
+          for (const u of cfg.urls) candidates.push(u);
+        }
+        let decoded = false;
+        for (const url of candidates) {
+          try {
+            const resp = await fetch(url, { mode: 'cors' });
+            if (!resp.ok) continue;
+            const ab = await resp.arrayBuffer();
+            if (!ab || ab.byteLength < 256) continue;
+            const ctx = this.ensureContext();
+            if (!ctx) break;
+            const audioBuf = await new Promise((resolve, reject) => {
+              const p = ctx.decodeAudioData(ab.slice(0), resolve, reject);
+              if (p && typeof p.then === 'function') p.then(resolve, reject);
+            });
+            const trimStart = this.detectAttackOffset(audioBuf);
+            const maxDur = cfg.maxDur || Math.min(1.5, audioBuf.duration);
+            this.buffers[key] = {
+              buffer: audioBuf,
+              offset: trimStart,
+              dur: Math.min(maxDur, Math.max(0.06, audioBuf.duration - trimStart)),
+              gain: cfg.gain || 0.85
+            };
+            decoded = true;
+            break;
+          } catch (_) {
+            // Remember remote URL for HTMLAudio fallback in case browser blocks CORS fetch
+            if (url.startsWith('http') && !this.htmlFallback[key]) {
+              this.htmlFallback[key] = url;
+            }
+          }
+        }
+        if (!decoded && this.isOfflineHost && cfg.local) {
+          this.htmlFallback[key] = cfg.local;
+        }
+      }
+    }
+
+    // Automatically trims leading silence from studio OGG clips so hits fire with 0ms latency!
+    detectAttackOffset(audioBuf) {
+      try {
+        const ch = audioBuf.getChannelData(0);
+        const sr = audioBuf.sampleRate || 44100;
+        const limit = Math.min(ch.length, Math.floor(sr * 0.45));
+        for (let i = 0; i < limit; i += 4) {
+          if (Math.abs(ch[i]) > 0.032) {
+            return Math.max(0, (i - Math.floor(sr * 0.002)) / sr);
+          }
+        }
+      } catch (_) {}
+      return 0;
+    }
+
+    playRealSample(key, volume = 0.8, rate = 1.0, panX = 0) {
+      const entry = this.buffers[key];
+      if (entry && this.ctx) {
+        try {
+          const t = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = entry.buffer;
+          src.playbackRate.setValueAtTime(Math.max(0.55, Math.min(1.75, rate)), t);
+
+          const gain = this.ctx.createGain();
+          const finalVol = Math.min(1.25, Math.max(0.04, volume * entry.gain));
+          const playDur = entry.dur / Math.max(0.6, rate);
+          gain.gain.setValueAtTime(finalVol, t);
+          if (playDur > 0.04) {
+            gain.gain.setValueAtTime(finalVol, t + Math.max(0.01, playDur - 0.025));
+            gain.gain.exponentialRampToValueAtTime(0.001, t + playDur);
+          }
+
+          if (typeof this.ctx.createStereoPanner === 'function') {
+            const panner = this.ctx.createStereoPanner();
+            panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, panX)), t);
+            src.connect(gain);
+            gain.connect(panner);
+            panner.connect(this.ctx.destination);
+          } else {
+            src.connect(gain);
+            gain.connect(this.ctx.destination);
+          }
+
+          src.start(t, entry.offset, entry.dur + 0.01);
+          return true;
+        } catch (_) {}
+      }
+
+      // Secondary fallback: direct HTMLAudio playback if CORS blocked fetch()
+      const fbUrl = this.htmlFallback[key];
+      if (fbUrl) {
+        try {
+          const a = new Audio(fbUrl);
+          a.volume = Math.min(1, Math.max(0.05, volume * 0.85));
+          a.playbackRate = Math.max(0.65, Math.min(1.5, rate));
+          a.play().catch(() => {});
+          return true;
+        } catch (_) {}
+      }
+      return false;
+    }
+
     vibrate(ms) {
       try {
         if (window.OmniBeatGameBridge && typeof window.OmniBeatGameBridge.vibrate === 'function') {
@@ -151,104 +291,107 @@
         }
       } catch (_) {}
     }
-    // Classic hollow celluloid "TOCK" on ITTF wooden tabletop
-    playTableBounce(intensity = 0.7) {
+
+    // Real recorded celluloid bounce on ITTF table (+ instant synth fallback)
+    playTableBounce(intensity = 0.7, panX = 0) {
       if (this.muted) return;
       this.unlock();
+      const vol = Math.min(1, Math.max(0.14, intensity));
+      const rate = 0.94 + Math.min(0.18, intensity * 0.14) + (Math.random() - 0.5) * 0.06;
+      if (this.playRealSample('table_bounce', vol, rate, panX)) return;
+
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
-      const vol = Math.min(1, Math.max(0.08, intensity)) * 0.42;
-
-      // Primary hollow celluloid ping (~1480 Hz -> 980 Hz quick drop)
+      const sVol = vol * 0.42;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(1520 + Math.random() * 140, t);
       osc.frequency.exponentialRampToValueAtTime(760, t + 0.042);
-      gain.gain.setValueAtTime(vol, t);
+      gain.gain.setValueAtTime(sVol, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(t);
       osc.stop(t + 0.06);
-
-      // Subtle wood resonance body (~420 Hz)
-      const osc2 = this.ctx.createOscillator();
-      const g2 = this.ctx.createGain();
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(430 + Math.random() * 35, t);
-      osc2.frequency.exponentialRampToValueAtTime(220, t + 0.045);
-      g2.gain.setValueAtTime(vol * 0.45, t);
-      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-      osc2.connect(g2);
-      g2.connect(this.ctx.destination);
-      osc2.start(t);
-      osc2.stop(t + 0.055);
     }
-    // Rubber-sponge + laminated wood "THWACK" on paddle strike
-    playPaddleHit(intensity = 0.8, spinMag = 0, isPlayer = true) {
+
+    // Real recorded table tennis paddle strike (+ subtle spin brush & vibration)
+    playPaddleHit(intensity = 0.8, spinMag = 0, isPlayer = true, panX = 0) {
       if (this.muted) return;
       this.unlock();
+      if (isPlayer) this.vibrate(intensity > 0.72 ? 22 : 12);
+
+      const vol = Math.min(1, Math.max(0.22, intensity));
+      const rate = (isPlayer ? 1.0 : 0.90) + Math.min(0.22, intensity * 0.16) + (Math.random() - 0.5) * 0.05;
+      if (this.playRealSample('paddle_hit', vol, rate, panX)) {
+        // Add subtle rubber-spin zip layer on heavy topspin/sidespin shots
+        if (spinMag > 20 && this.ctx) {
+          const t = this.ctx.currentTime;
+          const len = Math.floor(this.ctx.sampleRate * 0.036);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buf;
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = 'bandpass';
+          filt.frequency.value = 2400;
+          filt.Q.value = 2.0;
+          const ng = this.ctx.createGain();
+          ng.gain.setValueAtTime(Math.min(0.18, vol * 0.18), t);
+          ng.gain.exponentialRampToValueAtTime(0.001, t + 0.036);
+          noise.connect(filt); filt.connect(ng); ng.connect(this.ctx.destination);
+          noise.start(t);
+        }
+        return;
+      }
+
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
-      const vol = Math.min(1, Math.max(0.15, intensity)) * 0.52;
-
-      // Crisp woody click + rubber punch
+      const sVol = vol * 0.52;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sine';
-      const baseF = isPlayer ? 620 : 540;
-      osc.frequency.setValueAtTime(baseF + intensity * 260, t);
+      osc.frequency.setValueAtTime((isPlayer ? 620 : 540) + intensity * 260, t);
       osc.frequency.exponentialRampToValueAtTime(210, t + 0.065);
-      gain.gain.setValueAtTime(vol, t);
+      gain.gain.setValueAtTime(sVol, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(t);
       osc.stop(t + 0.08);
-
-      // Short filtered noise burst for sponge rubber "zip/snap"
-      const len = Math.floor(this.ctx.sampleRate * 0.045);
-      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
-      const noise = this.ctx.createBufferSource();
-      noise.buffer = buf;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1600 + Math.min(1800, spinMag * 35), t);
-      filter.Q.value = 1.8;
-      const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(vol * (0.45 + Math.min(0.45, spinMag * 0.012)), t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-      noise.connect(filter);
-      filter.connect(ng);
-      ng.connect(this.ctx.destination);
-      noise.start(t);
-
-      if (isPlayer) this.vibrate(intensity > 0.72 ? 22 : 12);
     }
-    playFloorOrWall(intensity = 0.5, isWall = false) {
+
+    // Room floor & wall bounces using pitched real bounce sample for authentic indoor acoustics!
+    playFloorOrWall(intensity = 0.5, isWall = false, panX = 0) {
       if (this.muted) return;
       this.unlock();
+      const vol = Math.min(0.65, Math.max(0.08, intensity * 0.58));
+      const rate = isWall ? 0.68 : 0.80;
+      if (this.playRealSample('table_bounce', vol, rate + (Math.random() - 0.5) * 0.04, panX)) return;
+
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
-      const vol = Math.min(0.32, Math.max(0.05, intensity * 0.28));
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(isWall ? 310 : 480, t);
       osc.frequency.exponentialRampToValueAtTime(isWall ? 120 : 190, t + 0.06);
-      gain.gain.setValueAtTime(vol, t);
+      gain.gain.setValueAtTime(vol * 0.45, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(t);
       osc.stop(t + 0.07);
     }
-    playNetHit(intensity = 0.5) {
+
+    playNetHit(intensity = 0.5, panX = 0) {
       if (this.muted) return;
       this.unlock();
+      const vol = Math.min(0.75, Math.max(0.18, intensity * 0.72));
+      if (this.playRealSample('net_hit', vol, 1.35 + (Math.random() - 0.5) * 0.08, panX)) return;
+
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
       const len = Math.floor(this.ctx.sampleRate * 0.08);
@@ -268,6 +411,7 @@
       g.connect(this.ctx.destination);
       src.start(t);
     }
+
     playToss() {
       if (this.muted) return;
       this.unlock();
@@ -285,6 +429,13 @@
       osc.start(t);
       osc.stop(t + 0.11);
     }
+
+    playCheer() {
+      if (this.muted) return;
+      this.unlock();
+      this.playRealSample('crowd_cheer', 0.82, 1.0, 0);
+    }
+
     playChime(good = true) {
       if (this.muted) return;
       this.unlock();
@@ -885,6 +1036,7 @@
       game.phaseTimer = 3.0;
       const won = p > a;
       if (won) {
+        sound.playCheer();
         showBanner('🏆 ניצחת במשחק!', `${p} : ${a} מול ${game.aiEngine.name}`, 3.2);
         saveBridgeScore(p * 100 + (game.diff === 'pro' ? 500 : game.diff === 'medium' ? 250 : 100));
       } else {
@@ -1140,7 +1292,7 @@
         ai.recoil = 0.8;
         game.phase = 'rally';
         game.rally = 1;
-        sound.playPaddleHit(0.75, Math.abs(b.spinX), false);
+        sound.playPaddleHit(0.75, Math.abs(b.spinX), false, b.x / ROOM.halfW);
         updateHud();
       }
     }
@@ -1201,7 +1353,7 @@
             b.y >= TABLE.y && b.y <= TABLE.y + TABLE.netH + PHYS.ballR) {
           const hitTopCord = b.y >= TABLE.y + TABLE.netH - 0.032;
           game.netShake = Math.min(1, game.netShake + 0.65);
-          sound.playNetHit(Math.abs(b.vz) / 8);
+          sound.playNetHit(Math.abs(b.vz) / 8, b.x / ROOM.halfW);
           addSparks(b.x, b.y, 0, '#e2e8f0', 5);
           if (hitTopCord) {
             // Dramatic net-cord clip! Pops up & slows down, may still trickle over!
@@ -1233,7 +1385,7 @@
             b.totalBounces++;
 
             if (impact > 0.35) {
-              sound.playTableBounce(impact / 5.5);
+              sound.playTableBounce(impact / 5.5, b.x / ROOM.halfW);
               addRipple(b.x, TABLE.y + 0.003, b.z, 'y', b.z < 0 ? '#f87171' : '#38bdf8');
             }
 
@@ -1273,7 +1425,7 @@
           b.vx *= 0.88;
           b.vz *= 0.88;
           if (impact > 0.45) {
-            sound.playFloorOrWall(impact / 6, false);
+            sound.playFloorOrWall(impact / 6, false, b.x / ROOM.halfW);
             addRipple(b.x, 0.004, b.z, 'y', '#fbbf24');
           }
           game.juggleCount = 0;
@@ -1304,13 +1456,13 @@
         if (b.x <= -ROOM.halfW + PHYS.ballR && b.vx < 0) {
           b.x = -ROOM.halfW + PHYS.ballR;
           b.vx = -b.vx * PHYS.wallRest;
-          sound.playFloorOrWall(Math.abs(b.vx) / 6, true);
+          sound.playFloorOrWall(Math.abs(b.vx) / 6, true, b.x / ROOM.halfW);
           addRipple(-ROOM.halfW + 0.01, b.y, b.z, 'x', '#38bdf8');
           handleWallOutInMatch(b);
         } else if (b.x >= ROOM.halfW - PHYS.ballR && b.vx > 0) {
           b.x = ROOM.halfW - PHYS.ballR;
           b.vx = -b.vx * PHYS.wallRest;
-          sound.playFloorOrWall(Math.abs(b.vx) / 6, true);
+          sound.playFloorOrWall(Math.abs(b.vx) / 6, true, b.x / ROOM.halfW);
           addRipple(ROOM.halfW - 0.01, b.y, b.z, 'x', '#38bdf8');
           handleWallOutInMatch(b);
         }
@@ -1446,7 +1598,7 @@
       b.lastHitter = 'player';
       game.juggleCount++;
       if (game.juggleCount > game.bestJuggle) game.bestJuggle = game.juggleCount;
-      sound.playPaddleHit(0.55, 4, true);
+      sound.playPaddleHit(0.55, 4, true, b.x / ROOM.halfW);
       addSparks(b.x, b.y, b.z, '#fbbf24', 6);
       game.lastSpeedKmh = Math.hypot(b.vx, b.vy, b.vz) * 3.6;
       game.lastSpinText = 'הקפצה #' + game.juggleCount;
@@ -1505,7 +1657,7 @@
 
     const hitInt = clamp(totalSpd / 9.0, 0.35, 1.0);
     if (hitInt > 0.75) cam.shake = Math.min(1, hitInt * 0.75);
-    sound.playPaddleHit(hitInt, Math.hypot(b.spinX, b.spinY), true);
+    sound.playPaddleHit(hitInt, Math.hypot(b.spinX, b.spinY), true, b.x / ROOM.halfW);
     addSparks(b.x, b.y, b.z, hitInt > 0.75 ? '#fb923c' : '#38bdf8', hitInt > 0.75 ? 12 : 7);
     updateHud();
   }
@@ -1528,7 +1680,7 @@
 
     const totalSpd = Math.hypot(b.vx, b.vy, b.vz);
     game.lastSpeedKmh = totalSpd * 3.6;
-    sound.playPaddleHit(clamp(totalSpd / 9.5, 0.35, 0.95), Math.hypot(b.spinX, b.spinY), false);
+    sound.playPaddleHit(clamp(totalSpd / 9.5, 0.35, 0.95), Math.hypot(b.spinX, b.spinY), false, b.x / ROOM.halfW);
     addSparks(b.x, b.y, b.z, '#60a5fa', 8);
     updateHud();
   }
