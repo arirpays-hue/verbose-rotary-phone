@@ -1,21 +1,34 @@
-name: Sync External Games Catalog
+name: Sync Popular External Games
 
 on:
   workflow_dispatch:
     inputs:
-      feed_url:
-        description: 'External Feed URL (GamePix / GameDistribution / Secondary catalog.json)'
+      popular_source:
+        description: 'Choose Popular Source (or all_popular to import from all 4)'
         required: true
-        type: string
-      limit:
-        description: 'Max games to import'
+        type: choice
+        default: 'all_popular'
+        options:
+          - all_popular
+          - gamemonetize
+          - htmlgames
+          - gamepix
+          - gamedistribution
+          - custom
+      custom_feed_url:
+        description: 'Custom Feed URL (only needed if popular_source = custom)'
         required: false
-        default: '20'
+        default: ''
+        type: string
+      limit_per_source:
+        description: 'Max games per source'
+        required: false
+        default: '15'
         type: string
       replace_external:
-        description: 'Replace previously imported external games (keeps all your own games)'
+        description: 'Replace old imported external games (keeps all your own games)'
         required: false
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -33,18 +46,23 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Merge external feed into catalog.json
+      - name: Sync popular games into catalog.json
         env:
-          FEED_URL: ${{ github.event.inputs.feed_url }}
-          LIMIT: ${{ github.event.inputs.limit }}
+          PRESET: ${{ github.event.inputs.popular_source }}
+          CUSTOM_URL: ${{ github.event.inputs.custom_feed_url }}
+          LIMIT: ${{ github.event.inputs.limit_per_source }}
           REPLACE_FLAG: ${{ github.event.inputs.replace_external == 'true' && '--replace-external' || '' }}
         run: |
-          python3 sync_external_catalog.py --catalog catalog.json --feed "$FEED_URL" --limit "$LIMIT" $REPLACE_FLAG
+          if [ "$PRESET" = "custom" ]; then
+            python3 sync_external_catalog.py --catalog catalog.json --feed "$CUSTOM_URL" --limit "$LIMIT" $REPLACE_FLAG
+          else
+            python3 sync_external_catalog.py --catalog catalog.json --preset "$PRESET" --limit "$LIMIT" $REPLACE_FLAG
+          fi
 
       - name: Commit updated catalog.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add catalog.json
-          git diff --cached --quiet || git commit -m "Sync external games catalog"
+          git diff --cached --quiet || git commit -m "Sync popular games into catalog.json"
           git push
