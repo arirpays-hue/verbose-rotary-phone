@@ -1,0 +1,64 @@
+{
+  "bow_draw": {
+    "local": "sounds/bow_draw.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/foley/wooden_creak.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"
+    ],
+    "maxDur": 0.42,
+    "gain": 0.48
+  },
+  "arrow_release": {
+    "local": "sounds/arrow_release.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/weapons/whoosh_arrow.ogg",
+      "https://actions.google.com/sounds/v1/foley/cloth_swish.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.36,
+    "gain": 0.78
+  },
+  "target_hit": {
+    "local": "sounds/target_hit.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/impacts/wood_thud.ogg",
+      "https://actions.google.com/sounds/v1/sports/ping_pong_ball_hit.ogg"
+    ],
+    "maxDur": 0.28,
+    "gain": 0.85
+  },
+  "bullseye": {
+    "local": "sounds/bullseye.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/xylophone_tip_toe_scale_up.ogg",
+      "https://actions.google.com/sounds/v1/science_fiction/sci_fi_positive_beep.ogg"
+    ],
+    "maxDur": 0.75,
+    "gain": 0.86
+  },
+  "balloon_pop": {
+    "local": "sounds/balloon_pop.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.22,
+    "gain": 0.82
+  },
+  "shield_clang": {
+    "local": "sounds/shield_clang.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg",
+      "https://actions.google.com/sounds/v1/impacts/wood_thud.ogg"
+    ],
+    "maxDur": 0.42,
+    "gain": 0.78
+  },
+  "crowd_cheer": {
+    "local": "sounds/crowd_cheer.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 1.9,
+    "gain": 0.65
+  }
+}
