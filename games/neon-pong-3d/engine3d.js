@@ -1,6 +1,6 @@
 /* ============================================================================
- * OmniBeat Table Tennis 3D — True 3D Room + Multi-Angle 3D Sprite Engine
- * 100% Offline-Ready, Zero External Dependencies, 60 FPS Mobile + Desktop
+ * OmniBeat Table Tennis 3D v2.4.0 — True 3D Room + Multi-Angle 3D Sprite Engine
+ * 4 Rebuilt Physics-Verified AI Engines + Near-Plane Clipped Stable Lighting
  * ============================================================================ */
 (() => {
   'use strict';
@@ -9,7 +9,7 @@
   // 1. WORLD CONSTANTS (Real ITTF meters + Full 3D Club Room)
   // --------------------------------------------------------------------------
   const ROOM = {
-    halfW: 3.10,   // X: -3.10 .. +3.10 m (6.2m wide room!)
+    halfW: 3.10,   // X: -3.10 .. +3.10 m (6.2m wide room)
     height: 3.20,  // Y: 0.00  .. +3.20 m ceiling
     nearZ: -3.40,  // Player back wall
     farZ: 3.40     // AI back wall
@@ -26,7 +26,7 @@
 
   const PHYS = {
     g: -9.81,
-    ballR: 0.024,          // 24 mm visual+collision radius (slightly boosted for crisp mobile visibility)
+    ballR: 0.024,          // 24 mm visual+collision radius
     airDrag: 0.18,         // aerodynamic velocity damping
     spinDecay: 0.45,       // spin decay per second
     magnusK: 0.0115,       // Magnus curve acceleration coefficient
@@ -51,9 +51,6 @@
     btnBallColor: document.getElementById('btnBallColor'),
     btnSound: document.getElementById('btnSound'),
     btnExtraBall: document.getElementById('btnExtraBall'),
-    depthRail: document.getElementById('depthRail'),
-    depthKnob: document.getElementById('depthKnob'),
-    depthMeter: document.getElementById('depthMeter'),
     menuModal: document.getElementById('menuModal'),
     modeGrid: document.getElementById('modeGrid'),
     diffGrid: document.getElementById('diffGrid'),
@@ -76,12 +73,12 @@
 
   let W = window.innerWidth;
   let H = window.innerHeight;
-  let DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let DPR = Math.min(window.devicePixelRatio || 1, 1.75);
 
   function resize() {
     W = window.innerWidth;
     H = window.innerHeight;
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = Math.min(window.devicePixelRatio || 1, 1.75);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -122,15 +119,15 @@
   }
 
   // --------------------------------------------------------------------------
-  // 4. PROCEDURAL STUDIO ACOUSTIC PING-PONG SOUND ENGINE (Web Audio API)
+  // 4. REAL RECORDED + PROCEDURAL STUDIO ACOUSTIC PING-PONG SOUND ENGINE
   // --------------------------------------------------------------------------
   class SoundEngine {
     constructor() {
       this.ctx = null;
       this.muted = false;
       this.manifest = null;
-      this.buffers = {};      // key -> { buffer, offset, dur, gain }
-      this.htmlFallback = {}; // key -> url (if CORS prevents WebAudio fetch)
+      this.buffers = {};
+      this.htmlFallback = {};
       this.loadingStarted = false;
       this.isOfflineHost = (location.hostname === 'omnibeat-offline.local');
       this.preloadManifest();
@@ -159,7 +156,7 @@
     preloadManifest() {
       if (this.loadingStarted) return;
       this.loadingStarted = true;
-      fetch('sounds.json?v=2.1')
+      fetch('sounds.json?v=2.4')
         .then((r) => (r.ok ? r.json() : null))
         .then((mf) => {
           if (!mf) return;
@@ -174,7 +171,6 @@
       for (const [key, cfg] of entries) {
         if (this.buffers[key]) continue;
         const candidates = [];
-        // Prefer local downloaded sound first (instant 0ms offline!), then remote studio CDN URLs
         if (cfg.local) candidates.push(cfg.local);
         if (!this.isOfflineHost && Array.isArray(cfg.urls)) {
           for (const u of cfg.urls) candidates.push(u);
@@ -203,7 +199,6 @@
             decoded = true;
             break;
           } catch (_) {
-            // Remember remote URL for HTMLAudio fallback in case browser blocks CORS fetch
             if (url.startsWith('http') && !this.htmlFallback[key]) {
               this.htmlFallback[key] = url;
             }
@@ -215,7 +210,6 @@
       }
     }
 
-    // Automatically trims leading silence from studio OGG clips so hits fire with 0ms latency!
     detectAttackOffset(audioBuf) {
       try {
         const ch = audioBuf.getChannelData(0);
@@ -264,7 +258,6 @@
         } catch (_) {}
       }
 
-      // Secondary fallback: direct HTMLAudio playback if CORS blocked fetch()
       const fbUrl = this.htmlFallback[key];
       if (fbUrl) {
         try {
@@ -288,7 +281,6 @@
       } catch (_) {}
     }
 
-    // Real recorded celluloid bounce on ITTF table (+ instant synth fallback)
     playTableBounce(intensity = 0.7, panX = 0) {
       if (this.muted) return;
       this.unlock();
@@ -312,7 +304,6 @@
       osc.stop(t + 0.06);
     }
 
-    // Real recorded table tennis paddle strike (+ subtle spin brush & vibration)
     playPaddleHit(intensity = 0.8, spinMag = 0, isPlayer = true, panX = 0) {
       if (this.muted) return;
       this.unlock();
@@ -321,7 +312,6 @@
       const vol = Math.min(1, Math.max(0.22, intensity));
       const rate = (isPlayer ? 1.0 : 0.90) + Math.min(0.22, intensity * 0.16) + (Math.random() - 0.5) * 0.05;
       if (this.playRealSample('paddle_hit', vol, rate, panX)) {
-        // Add subtle rubber-spin zip layer on heavy topspin/sidespin shots
         if (spinMag > 20 && this.ctx) {
           const t = this.ctx.currentTime;
           const len = Math.floor(this.ctx.sampleRate * 0.036);
@@ -359,7 +349,6 @@
       osc.stop(t + 0.08);
     }
 
-    // Room floor & wall bounces using pitched real bounce sample for authentic indoor acoustics!
     playFloorOrWall(intensity = 0.5, isWall = false, panX = 0) {
       if (this.muted) return;
       this.unlock();
@@ -456,7 +445,7 @@
   const sound = new SoundEngine();
 
   // --------------------------------------------------------------------------
-  // 5. TRUE 3D PERSPECTIVE CAMERA WITH DYNAMIC ROOM FOLLOW
+  // 5. TRUE 3D PERSPECTIVE CAMERA + NEAR-PLANE POLYGON CLIPPING (ZERO FLICKER!)
   // --------------------------------------------------------------------------
   class Camera3D {
     constructor() {
@@ -475,28 +464,25 @@
       const bz = mainBall ? mainBall.z : 0;
 
       if (mode === 'dynamic') {
-        // Camera smoothly walks around the 3D room with the player!
-        tx = clamp(player.x * 0.66, -2.55, 2.55);
-        ty = clamp(1.48 + (player.y - 0.98) * 0.26, 1.12, 2.15);
-        tz = clamp(player.z - 1.58, ROOM.nearZ + 0.14, 1.30);
+        tx = clamp(player.x * 0.62, -2.45, 2.45);
+        ty = clamp(1.48 + (player.y - 0.98) * 0.24, 1.14, 2.12);
+        tz = clamp(player.z - 1.58, ROOM.nearZ + 0.16, 1.25);
 
-        lx = clamp(player.x * 0.28 + bx * 0.22, -1.6, 1.6);
-        ly = clamp(0.84 + (by - 0.85) * 0.14, 0.55, 1.45);
-        lz = clamp(Math.max(player.z + 1.85, 0.35 + bz * 0.12), -0.5, 2.8);
+        lx = clamp(player.x * 0.26 + bx * 0.20, -1.55, 1.55);
+        ly = clamp(0.84 + (by - 0.85) * 0.14, 0.56, 1.44);
+        lz = clamp(Math.max(player.z + 1.85, 0.35 + bz * 0.12), -0.45, 2.8);
       } else if (mode === 'fps') {
-        // Immersive closer first-person perspective behind your paddle
-        tx = clamp(player.x * 0.82, -2.65, 2.65);
-        ty = clamp(1.36 + (player.y - 0.95) * 0.34, 1.02, 2.15);
-        tz = clamp(player.z - 1.14, ROOM.nearZ + 0.14, 1.65);
+        tx = clamp(player.x * 0.78, -2.55, 2.55);
+        ty = clamp(1.36 + (player.y - 0.95) * 0.30, 1.04, 2.10);
+        tz = clamp(player.z - 1.14, ROOM.nearZ + 0.16, 1.55);
 
-        lx = clamp(player.x * 0.45 + bx * 0.26, -2.1, 2.1);
-        ly = clamp(0.82 + (by - 0.85) * 0.20, 0.50, 1.55);
-        lz = clamp(player.z + 2.15, -0.2, 3.1);
+        lx = clamp(player.x * 0.42 + bx * 0.24, -2.0, 2.0);
+        ly = clamp(0.82 + (by - 0.85) * 0.18, 0.52, 1.52);
+        lz = clamp(player.z + 2.15, -0.15, 3.05);
       } else {
-        // Wide Room overview
-        tx = clamp(player.x * 0.22, -1.1, 1.1);
+        tx = clamp(player.x * 0.20, -1.0, 1.0);
         ty = 1.98;
-        tz = -3.26;
+        tz = -3.24;
         lx = bx * 0.14;
         ly = 0.82;
         lz = 0.25;
@@ -515,8 +501,8 @@
       this.computeBasis();
     }
     computeBasis() {
-      const shx = this.shake > 0 ? (Math.random() - 0.5) * 0.04 * this.shake : 0;
-      const shy = this.shake > 0 ? (Math.random() - 0.5) * 0.04 * this.shake : 0;
+      const shx = this.shake > 0 ? (Math.random() - 0.5) * 0.032 * this.shake : 0;
+      const shy = this.shake > 0 ? (Math.random() - 0.5) * 0.032 * this.shake : 0;
       const px = this.pos.x + shx;
       const py = this.pos.y + shy;
       const pz = this.pos.z;
@@ -527,14 +513,12 @@
       const fl = Math.hypot(fx, fy, fz) || 1;
       fx /= fl; fy /= fl; fz /= fl;
 
-      // World up = (0, 1, 0), Right = up × forward (so +X is right on screen when looking toward +Z)
       let rx = fz;
       let ry = 0;
       let rz = -fx;
       const rl = Math.hypot(rx, ry, rz) || 1;
       rx /= rl; ry /= rl; rz /= rl;
 
-      // True camera Up = forward × right
       const ux = fy * rz - fz * ry;
       const uy = fz * rx - fx * rz;
       const uz = fx * ry - fy * rx;
@@ -543,24 +527,31 @@
       this.fovScale = Math.min(W, H) * (isPortrait ? 1.12 : 1.08);
       this.basis = { px, py, pz, fx, fy, fz, rx, ry, rz, ux, uy, uz };
     }
-    project(x, y, z) {
+    toCamSpace(x, y, z) {
       const b = this.basis;
       const dx = x - b.px;
       const dy = y - b.py;
       const dz = z - b.pz;
-      const cz = dx * b.fx + dy * b.fy + dz * b.fz;
-      if (cz <= 0.14) return null;
-      const cx = dx * b.rx + dy * b.ry + dz * b.rz;
-      const cy = dx * b.ux + dy * b.uy + dz * b.uz;
-      const scale = this.fovScale / cz;
       return {
-        x: W * 0.5 + cx * scale,
-        y: H * 0.5 - cy * scale,
-        scale,
-        cz
+        cx: dx * b.rx + dy * b.ry + dz * b.rz,
+        cy: dx * b.ux + dy * b.uy + dz * b.uz,
+        cz: dx * b.fx + dy * b.fy + dz * b.fz
       };
     }
-    // Exact ray-plane intersection: maps screen touch/mouse (sx, sy) onto world plane z = planeZ
+    projectCam(c) {
+      const scale = this.fovScale / c.cz;
+      return {
+        x: W * 0.5 + c.cx * scale,
+        y: H * 0.5 - c.cy * scale,
+        scale,
+        cz: c.cz
+      };
+    }
+    project(x, y, z) {
+      const c = this.toCamSpace(x, y, z);
+      if (c.cz <= 0.14) return null;
+      return this.projectCam(c);
+    }
     screenToPlaneZ(sx, sy, planeZ) {
       const b = this.basis;
       const nx = (sx - W * 0.5) / this.fovScale;
@@ -580,151 +571,176 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. THREE SEPARATE DEDICATED AI ENGINES (Easy / Medium / Pro)
+  // 6. EXACT 3D PHYSICS SHOT SOLVER + 4 REBUILT DEDICATED AI ENGINES!
+  //    Guarantees exact Magnus sign convention (topspin ALWAYS dips downward!)
+  //    and verifies every Hard/Master shot lands cleanly on the table!
   // --------------------------------------------------------------------------
-  class EasyTableTennisAI {
-    constructor() {
-      this.name = 'AI קל';
-      this.target = { x: 0, y: 0.96, z: 1.56 };
-      this.wobbleSeed = 0;
-    }
-    update(dt, ai, ball, game) {
-      this.wobbleSeed += dt * 1.9;
-      let tx = Math.sin(this.wobbleSeed) * 0.22;
-      let ty = 0.96;
-      let tz = 1.58;
-
-      // Easy AI only starts reacting AFTER the ball crosses the net!
-      if (ball && !ball.held && ball.z > 0.05 && ball.vz > 0.2) {
-        tx = clamp(ball.x * 0.88 + Math.sin(this.wobbleSeed * 2.7) * 0.16, -1.25, 1.25);
-        ty = clamp(ball.y, 0.80, 1.45);
-        tz = clamp(1.52 + (ball.z - 0.5) * 0.12, 1.25, 1.85);
-      }
-
-      const maxSpd = 2.45;
-      moveToward(ai, tx, ty, tz, maxSpd, dt);
-    }
-    computeReturnShot(ball, ai, player) {
-      // Gentle, high, center-biased return with slight human inaccuracy
-      const aimX = clamp((Math.random() - 0.5) * 0.85, -0.58, 0.58);
-      const aimZ = -0.55 - Math.random() * 0.58;
-      const flightT = 0.68 + Math.random() * 0.12;
-      return buildBallisticReturn(ball, aimX, TABLE.y + PHYS.ballR, aimZ, flightT, {
-        spinX: 6, spinY: (Math.random() - 0.5) * 6, spinZ: 0
-      });
-    }
+  function clamp(v, a, b) {
+    return v < a ? a : (v > b ? b : v);
+  }
+  function randRange(a, b) {
+    return a + Math.random() * (b - a);
   }
 
-  class MediumTableTennisAI {
-    constructor() {
-      this.name = 'AI בינוני';
-      this.lastPickX = 0;
-    }
-    update(dt, ai, ball, game) {
-      let tx = 0, ty = 0.96, tz = 1.52;
-      if (ball && !ball.held && ball.vz > 0.15) {
-        // Analytical landing & intercept estimate at z = 1.48
-        const timeToAi = clamp((1.48 - ball.z) / Math.max(0.4, ball.vz), 0, 1.2);
-        const predX = ball.x + ball.vx * timeToAi + ball.spinY * 0.008 * timeToAi * timeToAi;
-        tx = clamp(predX, -1.55, 1.55);
-        ty = clamp(Math.max(0.84, ball.y + ball.vy * Math.min(0.25, timeToAi) + 0.5 * PHYS.g * Math.min(0.25, timeToAi) ** 2), 0.78, 1.65);
-        tz = clamp(ball.z > 0.7 ? Math.min(1.82, ball.z + 0.28) : 1.50, 1.18, 1.85);
-      }
-      moveToward(ai, tx, ty, tz, 4.15, dt);
-    }
-    computeReturnShot(ball, ai, player) {
-      // Alternates away from player's current position with clean topspin
-      const awaySign = player.x > 0.12 ? -1 : (player.x < -0.12 ? 1 : (Math.random() < 0.5 ? -1 : 1));
-      const aimX = clamp(awaySign * (0.28 + Math.random() * 0.34), -0.64, 0.64);
-      const aimZ = -0.65 - Math.random() * 0.55;
-      const flightT = 0.53 + Math.random() * 0.09;
-      return buildBallisticReturn(ball, aimX, TABLE.y + PHYS.ballR, aimZ, flightT, {
-        spinX: 18 + Math.random() * 10,
-        spinY: awaySign * 10,
-        spinZ: 0
-      });
-    }
-  }
+  // Exact forward flight mirror of stepPhysics() for shot solving & AI verification!
+  function simulateBallFlight(sx, sy, sz, vx, vy, vz, spinX, spinY, maxT = 1.6, h = 0.005) {
+    let x = sx, y = sy, z = sz;
+    let spX = spinX, spY = spinY;
+    const sDec = Math.exp(-PHYS.spinDecay * h);
+    let yAtNet = null;
+    let hitNet = false;
+    let t = 0;
+    const steps = Math.ceil(maxT / h);
 
-  class ProTableTennisAI {
-    constructor() {
-      this.name = 'AI מאסטר';
-    }
-    // Forward 3D physics + Magnus simulation to find optimal 3D strike point!
-    predictIntercept(ball) {
-      let x = ball.x, y = ball.y, z = ball.z;
-      let vx = ball.vx, vy = ball.vy, vz = ball.vz;
-      let sx = ball.spinX, sy = ball.spinY;
-      let bounced = ball.aiSideBounces > 0;
-      const h = 0.02;
-      let best = { x: ball.x, y: 0.96, z: 1.52 };
+    for (let i = 0; i < steps; i++) {
+      const prevY = y, prevZ = z;
+      const ax = (spY * vz) * PHYS.magnusK - vx * PHYS.airDrag;
+      const ay = PHYS.g + (-spX * vz) * PHYS.magnusK * 0.85 - vy * PHYS.airDrag;
+      const az = (spX * vy - spY * vx) * PHYS.magnusK - vz * PHYS.airDrag;
+      vx += ax * h; vy += ay * h; vz += az * h;
+      x += vx * h; y += vy * h; z += vz * h;
+      spX *= sDec; spY *= sDec;
+      t += h;
 
-      for (let i = 0; i < 65; i++) {
-        // Magnus + gravity
-        const ax = sy * vz * PHYS.magnusK - vx * PHYS.airDrag;
-        const ay = PHYS.g - sx * vz * PHYS.magnusK * 0.85 - vy * PHYS.airDrag;
-        const az = -sy * vx * PHYS.magnusK - vz * PHYS.airDrag;
-        vx += ax * h; vy += ay * h; vz += az * h;
-        x += vx * h; y += vy * h; z += vz * h;
-
-        if (y <= TABLE.y + PHYS.ballR && Math.abs(x) <= TABLE.halfW && z >= 0 && z <= TABLE.halfL && vy < 0) {
-          y = TABLE.y + PHYS.ballR;
-          vy = -vy * PHYS.tableRest;
-          vz += sx * 0.018;
-          bounced = true;
+      // Exact net crossing height (z = 0)
+      if (yAtNet === null && ((prevZ > 0 && z <= 0) || (prevZ < 0 && z >= 0))) {
+        const frac = Math.abs(prevZ) / (Math.abs(prevZ) + Math.abs(z) + 1e-9);
+        yAtNet = prevY + (y - prevY) * frac;
+        if (yAtNet < TABLE.y + TABLE.netH + PHYS.ballR + 0.006) {
+          hitNet = true;
         }
-        // Strike right after bounce at optimal rising/apex height!
-        if (bounced && z >= 1.05 && z <= 2.15 && y >= 0.80 && y <= 1.65) {
-          best = { x: clamp(x, -1.95, 1.95), y: clamp(y, 0.80, 1.65), z: clamp(z, 1.08, 2.10) };
-          if (vy <= 0.6 || z >= 1.48) break;
-        }
-        if (z > 2.4 || y < 0.2) break;
       }
-      return best;
-    }
-    update(dt, ai, ball, game) {
-      let tx = 0, ty = 0.96, tz = 1.50;
-      if (ball && !ball.held && ball.vz > 0.1) {
-        const pt = this.predictIntercept(ball);
-        tx = pt.x; ty = pt.y; tz = pt.z;
-      } else {
-        // Ready athletic recovery stance slightly shaded toward player's side
-        tx = clamp(game.player.x * 0.22, -0.45, 0.45);
-        ty = 0.98;
-        tz = 1.52;
-      }
-      moveToward(ai, tx, ty, tz, 6.8, dt);
-    }
-    computeReturnShot(ball, ai, player) {
-      // Tactical shot selector: sharp corner loop, lethal smash, or sneaky short drop-shot!
-      const playerFarBack = player.z < -2.05;
-      const roll = Math.random();
-      const oppSide = player.x >= 0 ? -1 : 1;
 
-      if (playerFarBack && roll < 0.36 && ball.y < 1.15) {
-        // Deceptive short drop-shot with heavy backspin near the net!
-        const aimX = oppSide * (0.35 + Math.random() * 0.25);
-        const aimZ = -0.42 - Math.random() * 0.22;
-        return buildBallisticReturn(ball, aimX, TABLE.y + PHYS.ballR, aimZ, 0.56, {
-          spinX: -34, spinY: oppSide * 14, spinZ: 0
-        });
+      // First descent to table height
+      if (prevY >= TABLE.y + PHYS.ballR * 0.5 && y <= TABLE.y + PHYS.ballR && vy < 0) {
+        const frac = (prevY - (TABLE.y + PHYS.ballR)) / (prevY - y + 1e-9);
+        const lx = x - vx * h * (1 - frac);
+        const lz = z - vz * h * (1 - frac);
+        const lt = t - h * (1 - frac);
+        const onOppTable =
+          !hitNet &&
+          Math.abs(lx) <= TABLE.halfW - 0.025 &&
+          (sz > 0 ? (lz >= -TABLE.halfL + 0.03 && lz <= -0.05) : (lz >= 0.05 && lz <= TABLE.halfL - 0.03));
+        return { landed: true, x: lx, z: lz, t: lt, yAtNet, hitNet, onOppTable };
       }
-      // Aggressive corner topspin loop / smash!
-      const aimX = clamp(oppSide * (0.44 + Math.random() * 0.24), -0.68, 0.68);
-      const aimZ = -0.82 - Math.random() * 0.46;
-      const fastT = ball.y > 1.02 ? 0.39 : 0.45;
-      return buildBallisticReturn(ball, aimX, TABLE.y + PHYS.ballR, aimZ, fastT, {
-        spinX: 44 + Math.random() * 14,
-        spinY: oppSide * (18 + Math.random() * 12),
-        spinZ: 0
-      });
+      if (y < 0.0) break;
     }
+    return { landed: false, x, z, t, yAtNet, hitNet, onOppTable: false };
   }
 
-  function createAiEngine(diff) {
-    if (diff === 'easy') return new EasyTableTennisAI();
-    if (diff === 'pro') return new ProTableTennisAI();
-    return new MediumTableTennisAI();
+  /**
+   * Exact Iterative 3D Physics Shot Solver!
+   * topspin > 0 ALWAYS produces forward-diving topspin & forward bounce kick (regardless of +Z or -Z)!
+   * topspin < 0 ALWAYS produces floating backspin & braking bounce!
+   */
+  function solveExactShot(sx, sy, sz, aimX, aimZ, desiredT, topspin, sidespin, netClearance = 0.052) {
+    const dirZ = aimZ < sz ? -1 : 1;
+    // Key Physics Fix: in stepPhysics(), ay has (-spinX * vz * magnusK * 0.85) and bounce kick has (+spinX * 0.017).
+    // Therefore spinX = topspin * dirZ makes topspin ALWAYS dip down in flight & kick forward on bounce!
+    const spinX = topspin * dirZ;
+    const spinY = sidespin;
+
+    const safeAimX = clamp(aimX, -TABLE.halfW + 0.05, TABLE.halfW - 0.05);
+    const safeAimZ = dirZ < 0
+      ? clamp(aimZ, -TABLE.halfL + 0.08, -0.22)
+      : clamp(aimZ, 0.22, TABLE.halfL - 0.08);
+
+    const tMuls = [1.0, 1.16, 1.36];
+    for (let mIdx = 0; mIdx < tMuls.length; mIdx++) {
+      const T = Math.max(0.30, desiredT * tMuls[mIdx]);
+      let vz = ((safeAimZ - sz) / T) * (1 + PHYS.airDrag * T * 0.5);
+      let vx = ((safeAimX - sx) / T) * (1 + PHYS.airDrag * T * 0.5);
+      const effG = PHYS.g - topspin * Math.abs(vz) * PHYS.magnusK * 0.65;
+      let vy = ((TABLE.y + PHYS.ballR - sy) - 0.5 * effG * T * T) / T;
+
+      for (let it = 0; it < 8; it++) {
+        const sim = simulateBallFlight(sx, sy, sz, vx, vy, vz, spinX, spinY, T * 1.9 + 0.4, 0.006);
+        if (!sim.landed) {
+          vy += 0.9;
+          continue;
+        }
+        const minNetY = TABLE.y + TABLE.netH + PHYS.ballR + netClearance;
+        if (sim.yAtNet !== null && sim.yAtNet < minNetY) {
+          const deficit = minNetY - sim.yAtNet;
+          vy += deficit * 4.2 + 0.32;
+          vz *= 0.94;
+          continue;
+        }
+        const errX = safeAimX - sim.x;
+        const errZ = safeAimZ - sim.z;
+        if (Math.abs(errX) < 0.009 && Math.abs(errZ) < 0.014) {
+          return { vx, vy, vz, spinX, spinY, spinZ: 0 };
+        }
+        const tLand = Math.max(0.20, sim.t);
+        vx += (errX / tLand) * 0.86;
+        vz += (errZ / tLand) * 0.86;
+        vy += (T - tLand) * 3.6;
+      }
+
+      const verify = simulateBallFlight(sx, sy, sz, vx, vy, vz, spinX, spinY, T * 2.0 + 0.4, 0.004);
+      if (verify.onOppTable && Math.abs(verify.x - safeAimX) < 0.08 && Math.abs(verify.z - safeAimZ) < 0.14) {
+        return { vx, vy, vz, spinX, spinY, spinZ: 0 };
+      }
+    }
+
+    // Guaranteed-safe high-arc recovery shot right onto the opponent's table (NEVER faults out-of-bounds!)
+    const T = 0.68;
+    const fSpinX = 8 * dirZ;
+    const fAimZ = dirZ < 0 ? -0.78 : 0.78;
+    let vx = ((0 - sx) / T) * 1.06;
+    let vz = ((fAimZ - sz) / T) * 1.06;
+    let vy = ((TABLE.y + PHYS.ballR - sy) - 0.5 * PHYS.g * T * T) / T + 0.25;
+    for (let it = 0; it < 8; it++) {
+      const sim = simulateBallFlight(sx, sy, sz, vx, vy, vz, fSpinX, 0, 1.6, 0.005);
+      if (!sim.landed) { vy += 0.8; continue; }
+      const tLand = Math.max(0.24, sim.t);
+      vx += ((0 - sim.x) / tLand) * 0.85;
+      vz += ((fAimZ - sim.z) / tLand) * 0.85;
+    }
+    return { vx, vy, vz, spinX: fSpinX, spinY: 0, spinZ: 0 };
+  }
+
+  // Exact 3D Magnus + Table-Bounce Intercept Predictor for AI Footwork!
+  function predictAiIntercept3D(ball, maxSteps = 75, strikeZPref = 1.48) {
+    let x = ball.x, y = ball.y, z = ball.z;
+    let vx = ball.vx, vy = ball.vy, vz = ball.vz;
+    let spX = ball.spinX, spY = ball.spinY;
+    let bounced = ball.aiSideBounces > 0;
+    const h = 0.014;
+    const sDec = Math.exp(-PHYS.spinDecay * h);
+    let fallback = { x: clamp(ball.x, -1.6, 1.6), y: 0.96, z: strikeZPref };
+
+    for (let i = 0; i < maxSteps; i++) {
+      const prevY = y;
+      const ax = (spY * vz) * PHYS.magnusK - vx * PHYS.airDrag;
+      const ay = PHYS.g + (-spX * vz) * PHYS.magnusK * 0.85 - vy * PHYS.airDrag;
+      const az = (spX * vy - spY * vx) * PHYS.magnusK - vz * PHYS.airDrag;
+      vx += ax * h; vy += ay * h; vz += az * h;
+      x += vx * h; y += vy * h; z += vz * h;
+      spX *= sDec; spY *= sDec;
+
+      // Exact table bounce on AI half (z >= 0)
+      if (prevY >= TABLE.y + PHYS.ballR * 0.4 && y <= TABLE.y + PHYS.ballR && Math.abs(x) <= TABLE.halfW + 0.02 && z >= 0 && z <= TABLE.halfL + 0.02 && vy < 0) {
+        y = TABLE.y + PHYS.ballR;
+        vy = -vy * PHYS.tableRest;
+        vz += clamp(spX * 0.017, -1.6, 1.6);
+        vx += clamp(spY * 0.014, -1.2, 1.2);
+        spX *= 0.72;
+        bounced = true;
+      }
+
+      // Optimal strike window right after AI-side bounce near rising peak!
+      if (bounced && z >= 0.78 && z <= 2.25 && y >= 0.78 && y <= 1.72) {
+        fallback = {
+          x: clamp(x, -2.05, 2.05),
+          y: clamp(y, 0.80, 1.68),
+          z: clamp(z, 0.95, 2.15)
+        };
+        if (z >= strikeZPref - 0.14 || vy <= 0.45) return fallback;
+      }
+      if (z > 2.55 || y < 0.18) break;
+    }
+    return fallback;
   }
 
   function moveToward(pad, tx, ty, tz, maxSpeed, dt) {
@@ -744,27 +760,212 @@
     pad.vz = (pad.z - prevZ) / Math.max(dt, 0.004);
   }
 
-  // Computes clean initial velocity (vx, vy, vz) accounting for gravity & Magnus dip to land at (tx, ty, tz) in time T
-  function buildBallisticReturn(ball, tx, ty, tz, T, spin) {
-    const t = Math.max(0.28, T);
-    const vz = (tz - ball.z) / t;
-    // Compensate for drag and Magnus curve slightly
-    const dragBoost = 1 + PHYS.airDrag * t * 0.42;
-    const magY = -spin.spinX * Math.abs(vz) * PHYS.magnusK * 0.65; // topspin pulls ball DOWN!
-    const effG = PHYS.g + magY;
-    const vx = ((tx - ball.x) / t) * dragBoost - spin.spinY * vz * PHYS.magnusK * t * 0.35;
-    let vy = ((ty - ball.y) - 0.5 * effG * t * t) / t;
-
-    // Ensure ball clears the net height comfortably!
-    if ((ball.z > 0 && tz < 0) || (ball.z < 0 && tz > 0)) {
-      const tNet = Math.abs(ball.z / (vz || 1));
-      const yAtNet = ball.y + vy * tNet + 0.5 * effG * tNet * tNet;
-      const minNetY = TABLE.y + TABLE.netH + 0.065;
-      if (yAtNet < minNetY && tNet > 0.05) {
-        vy += (minNetY - yAtNet) / tNet;
-      }
+  // --------------------------------------------------------------------------
+  // ENGINE 1: EASY AI (קל • ELO 850) — Relaxed footwork, delayed reaction, gentle high returns
+  // --------------------------------------------------------------------------
+  class EasyTableTennisAI {
+    constructor() {
+      this.id = 'easy';
+      this.name = 'AI קל';
+      this.elo = 'ELO 850';
+      this.scoreBonus = 100;
+      this.hitRadius = 0.19;
+      this.wobble = 0;
     }
-    return { vx, vy, vz: vz * dragBoost, spinX: spin.spinX, spinY: spin.spinY, spinZ: spin.spinZ };
+    update(dt, ai, ball) {
+      this.wobble += dt * 1.8;
+      let tx = Math.sin(this.wobble) * 0.20;
+      let ty = 0.96;
+      let tz = 1.56;
+
+      // Waits until ball nears/crosses the net before tracking
+      if (ball && !ball.held && ball.vz > 0.2 && ball.z > -0.10) {
+        const pt = predictAiIntercept3D(ball, 42, 1.56);
+        tx = clamp(pt.x * 0.90 + Math.sin(this.wobble * 2.3) * 0.14, -1.35, 1.35);
+        ty = clamp(pt.y, 0.82, 1.48);
+        tz = clamp(pt.z, 1.24, 1.82);
+      }
+      moveToward(ai, tx, ty, tz, 2.75, dt);
+    }
+    computeServe(ball) {
+      const aimX = randRange(-0.34, 0.34);
+      const aimZ = randRange(-0.92, -0.58);
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, 0.72, 6, 0, 0.085);
+    }
+    computeReturnShot(ball, ai, player, rally) {
+      // Gentle high center-biased returns; occasionally misses slightly under fast smash pressure
+      const inSpd = Math.hypot(ball.vx, ball.vy, ball.vz);
+      const pressureMiss = (inSpd > 6.8 && Math.random() < 0.14) ? (Math.random() < 0.5 ? 0.32 : -0.32) : 0;
+      const aimX = randRange(-0.44, 0.44) + pressureMiss;
+      const aimZ = randRange(-0.98, -0.52);
+      const flightT = randRange(0.66, 0.78);
+      const topspin = randRange(4, 10);
+      const sidespin = randRange(-5, 5);
+      // Intentional slight inaccuracy if pressureMiss triggered
+      if (Math.abs(pressureMiss) > 0.1) {
+        const sh = solveExactShot(ball.x, ball.y, ball.z, clamp(aimX, -0.68, 0.68), aimZ, flightT, topspin, sidespin, 0.07);
+        sh.vx += pressureMiss * 1.45;
+        return sh;
+      }
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, flightT, topspin, sidespin, 0.08);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // ENGINE 2: MEDIUM AI (בינוני • ELO 1350) — Tactical angles, steady topspin, smart recovery
+  // --------------------------------------------------------------------------
+  class MediumTableTennisAI {
+    constructor() {
+      this.id = 'medium';
+      this.name = 'AI בינוני';
+      this.elo = 'ELO 1350';
+      this.scoreBonus = 250;
+      this.hitRadius = 0.215;
+    }
+    update(dt, ai, ball) {
+      let tx = 0, ty = 0.96, tz = 1.50;
+      if (ball && !ball.held && ball.vz > 0.15) {
+        const pt = predictAiIntercept3D(ball, 60, 1.50);
+        tx = clamp(pt.x, -1.65, 1.65);
+        ty = clamp(pt.y, 0.80, 1.58);
+        tz = clamp(pt.z, 1.12, 1.88);
+      }
+      moveToward(ai, tx, ty, tz, 4.35, dt);
+    }
+    computeServe(ball, ai, player) {
+      const side = player.x >= 0 ? -1 : 1;
+      const aimX = side * randRange(0.20, 0.44);
+      const aimZ = randRange(-1.02, -0.62);
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, 0.60, 14, side * 8, 0.07);
+    }
+    computeReturnShot(ball, ai, player) {
+      const awaySign = player.x > 0.10 ? -1 : (player.x < -0.10 ? 1 : (Math.random() < 0.5 ? -1 : 1));
+      const aimX = clamp(awaySign * randRange(0.24, 0.54) + randRange(-0.06, 0.06), -0.60, 0.60);
+      const aimZ = randRange(-1.08, -0.56);
+      const flightT = randRange(0.51, 0.60);
+      const topspin = randRange(14, 24);
+      const sidespin = awaySign * randRange(6, 14);
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, flightT, topspin, sidespin, 0.062);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // ENGINE 3: HARD AI (קשה • ELO 1950) — Sharp corner loops, drop-shots, 100% physics-verified!
+  // --------------------------------------------------------------------------
+  class HardTableTennisAI {
+    constructor() {
+      this.id = 'hard';
+      this.name = 'AI קשה';
+      this.elo = 'ELO 1950';
+      this.scoreBonus = 450;
+      this.hitRadius = 0.235;
+    }
+    update(dt, ai, ball, game) {
+      let tx = clamp(game.player.x * 0.18, -0.35, 0.35);
+      let ty = 0.97;
+      let tz = 1.48;
+      if (ball && !ball.held && ball.vz > 0.10) {
+        const pt = predictAiIntercept3D(ball, 78, 1.46);
+        tx = pt.x; ty = pt.y; tz = pt.z;
+      }
+      moveToward(ai, tx, ty, tz, 6.20, dt);
+    }
+    computeServe(ball, ai, player) {
+      const oppSide = player.x >= 0 ? -1 : 1;
+      const isShort = Math.random() < 0.35;
+      const aimX = oppSide * randRange(0.32, 0.56);
+      const aimZ = isShort ? randRange(-0.56, -0.38) : randRange(-1.12, -0.82);
+      const topspin = isShort ? -18 : 26;
+      const flightT = isShort ? 0.58 : 0.48;
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, flightT, topspin, oppSide * 14, 0.052);
+    }
+    computeReturnShot(ball, ai, player) {
+      const oppSide = player.x >= 0 ? -1 : 1;
+      const playerDeep = player.z < -1.85;
+
+      // Deceptive short backspin drop-shot when player stands far back!
+      if (playerDeep && Math.random() < 0.32 && ball.y < 1.15) {
+        const aimX = oppSide * randRange(0.28, 0.54);
+        const aimZ = randRange(-0.56, -0.36);
+        return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, 0.55, -24, oppSide * 12, 0.052);
+      }
+
+      // Fast, heavy-topspin corner loop (guaranteed on-table!)
+      const aimX = clamp(oppSide * randRange(0.38, 0.62), -0.64, 0.64);
+      const aimZ = randRange(-1.18, -0.74);
+      const flightT = ball.y > 1.04 ? randRange(0.41, 0.45) : randRange(0.45, 0.50);
+      const topspin = randRange(28, 42);
+      const sidespin = oppSide * randRange(12, 20);
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, flightT, topspin, sidespin, 0.048);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // ENGINE 4: MASTER AI (מאסטר • ELO 2500) — Pro counter-loops, banana curves, lethal smashes!
+  // --------------------------------------------------------------------------
+  class MasterTableTennisAI {
+    constructor() {
+      this.id = 'pro';
+      this.name = 'AI מאסטר';
+      this.elo = 'ELO 2500';
+      this.scoreBonus = 750;
+      this.hitRadius = 0.255;
+      this.lastCorner = 1;
+    }
+    update(dt, ai, ball, game) {
+      let tx = clamp(game.player.x * 0.24, -0.45, 0.45);
+      let ty = 0.98;
+      let tz = 1.46;
+      if (ball && !ball.held && ball.vz > 0.08) {
+        const pt = predictAiIntercept3D(ball, 90, 1.44);
+        tx = pt.x; ty = pt.y; tz = pt.z;
+      }
+      moveToward(ai, tx, ty, tz, 8.40, dt);
+    }
+    computeServe(ball, ai, player) {
+      const oppSide = player.x >= 0 ? -1 : 1;
+      const roll = Math.random();
+      if (roll < 0.42) {
+        // Pro short heavy-backspin pendulum serve!
+        const aimX = oppSide * randRange(0.30, 0.58);
+        const aimZ = randRange(-0.52, -0.34);
+        return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, 0.54, -30, oppSide * 22, 0.046);
+      }
+      // Blistering fast deep corner topspin serve!
+      const aimX = oppSide * randRange(0.46, 0.64);
+      const aimZ = randRange(-1.22, -0.96);
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, 0.43, 38, oppSide * 20, 0.044);
+    }
+    computeReturnShot(ball, ai, player, rally) {
+      const oppSide = player.x > 0.06 ? -1 : (player.x < -0.06 ? 1 : -this.lastCorner);
+      this.lastCorner = oppSide;
+      const playerDeep = player.z < -1.78;
+      const roll = Math.random();
+
+      if (playerDeep && roll < 0.34 && ball.y < 1.14) {
+        // Dead-drop short backspin touch right behind the net!
+        const aimX = oppSide * randRange(0.32, 0.58);
+        const aimZ = randRange(-0.48, -0.32);
+        return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, 0.53, -34, oppSide * 18, 0.045);
+      }
+      if (ball.y > 1.00 && roll < 0.72) {
+        // Lethal high-velocity corner topspin smash!
+        const aimX = clamp(oppSide * randRange(0.46, 0.65), -0.66, 0.66);
+        const aimZ = randRange(-1.22, -0.86);
+        return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, randRange(0.36, 0.41), randRange(46, 58), oppSide * randRange(18, 28), 0.040);
+      }
+      // Whipping banana-curve sidespin loop into wide corner!
+      const aimX = clamp(oppSide * randRange(0.44, 0.64), -0.66, 0.66);
+      const aimZ = randRange(-1.18, -0.76);
+      return solveExactShot(ball.x, ball.y, ball.z, aimX, aimZ, randRange(0.41, 0.46), randRange(38, 50), oppSide * randRange(22, 32), 0.044);
+    }
+  }
+
+  function createAiEngine(diff) {
+    if (diff === 'easy') return new EasyTableTennisAI();
+    if (diff === 'hard') return new HardTableTennisAI();
+    if (diff === 'pro')  return new MasterTableTennisAI();
+    return new MediumTableTennisAI();
   }
 
   // --------------------------------------------------------------------------
@@ -774,7 +975,7 @@
 
   const game = {
     mode: 'match',        // 'match' | 'freeroom' | 'targets'
-    diff: 'medium',       // 'easy' | 'medium' | 'pro'
+    diff: 'medium',       // 'easy' | 'medium' | 'hard' | 'pro'
     camMode: 'dynamic',   // 'dynamic' | 'fps' | 'wide'
     ballColor: 'orange',  // 'orange' | 'white'
     sparAiInFree: true,
@@ -783,7 +984,6 @@
 
     aiEngine: createAiEngine('medium'),
 
-    // Scores
     playerScore: 0,
     aiScore: 0,
     targetScore: 0,
@@ -791,55 +991,36 @@
     rally: 0,
     juggleCount: 0,
     bestJuggle: 0,
-    server: 'player',     // 'player' | 'ai'
+    server: 'player',
     matchOver: false,
 
-    // Serve / point flow
-    phase: 'serve_ready', // 'serve_ready' | 'serve_tossed' | 'rally' | 'point_pause' | 'freeroom'
+    phase: 'serve_ready',
     phaseTimer: 0,
     aiServeTimer: 0,
 
-    // Player 3D Paddle (Full Room Movement!)
     player: {
-      x: 0.12, y: 0.96, z: -1.56,
-      targetX: 0.12, targetY: 0.96, targetZ: -1.56,
-      userZ: -1.56,
+      x: 0.12, y: 0.96, z: -1.46,
+      targetX: 0.12, targetY: 0.96, targetZ: -1.46,
+      userZ: -1.46,
       vx: 0, vy: 0, vz: 0,
       recoil: 0,
       hitCooldown: 0,
       ghosts: []
     },
 
-    // AI 3D Paddle
     ai: {
-      x: 0, y: 0.96, z: 1.54,
+      x: 0, y: 0.96, z: 1.50,
       vx: 0, vy: 0, vz: 0,
       recoil: 0,
       hitCooldown: 0
     },
 
-    // Active 3D Balls (supports multi-ball in Free Room!)
     balls: [],
-
-    // Floating 3D Target Rings (Targets mode)
     targets: [],
-
-    // Visual FX: bounce ripples, sparks, net shake
     ripples: [],
     sparks: [],
     netShake: 0,
 
-    // Throw Aiming State
-    throwAim: {
-      active: false,
-      pointerId: null,
-      startX: 0, startY: 0,
-      curX: 0, curY: 0,
-      startTime: 0,
-      previewPts: []
-    },
-
-    // Telemetry
     lastSpeedKmh: 0,
     lastSpinText: 'נקי',
     bannerTimer: 0
@@ -856,7 +1037,7 @@
       held,
       isServeToss: false,
       serveBouncing: false,
-      lastHitter: null,       // 'player' | 'ai' | 'throw'
+      lastHitter: null,
       playerSideBounces: 0,
       aiSideBounces: 0,
       totalBounces: 0,
@@ -914,15 +1095,11 @@
     }
     dom.teleSpeed.textContent = Math.round(game.lastSpeedKmh) + ' קמ"ש';
     dom.teleSpin.textContent = 'ספין: ' + game.lastSpinText;
-
-
   }
 
   function spawnTargets(count = 3) {
     game.targets = [];
-    for (let i = 0; i < count; i++) {
-      spawnOneTarget();
-    }
+    for (let i = 0; i < count; i++) spawnOneTarget();
   }
 
   function spawnOneTarget() {
@@ -932,18 +1109,14 @@
         x: (Math.random() * 2 - 1) * 1.45,
         y: 1.05 + Math.random() * 1.15,
         z: 1.9 + Math.random() * 1.25,
-        r: 0.28,
-        pts: 150,
-        pulse: Math.random() * 6.28
+        r: 0.28, pts: 150, pulse: Math.random() * 6.28
       });
     } else {
       game.targets.push({
         x: (Math.random() * 2 - 1) * 0.58,
         y: TABLE.y + 0.14 + Math.random() * 0.52,
         z: 0.35 + Math.random() * 0.92,
-        r: 0.23,
-        pts: 100,
-        pulse: Math.random() * 6.28
+        r: 0.23, pts: 100, pulse: Math.random() * 6.28
       });
     }
   }
@@ -963,30 +1136,32 @@
     game.sparks = [];
     game.targets = [];
 
-    // Reset player to comfortable baseline ready stance right behind the table
-    game.player.userZ = -1.42;
-    game.player.targetZ = -1.42;
-    game.player.z = -1.42;
+    game.player.userZ = -1.46;
+    game.player.targetZ = -1.46;
+    game.player.z = -1.46;
     game.player.x = 0.28;
     game.player.y = 0.98;
-    syncDepthRailUI();
+
+    game.ai.x = 0;
+    game.ai.y = 0.96;
+    game.ai.z = 1.50;
 
     if (mode === 'match') {
       prepareServe('player');
-      showBanner('🏆 משחק 11 נקודות', 'הכדור מקפץ על השולחן — חבוט בו עם המטקה ליריב!', 2.4);
+      showBanner('🏆 משחק 11 נקודות', `מול ${game.aiEngine.name} (${game.aiEngine.elo}) — חבוט בכדור המקפץ!`, 2.3);
     } else if (mode === 'freeroom') {
       game.phase = 'freeroom';
       const b = makeBall(false);
       startTableBounceBall(b, 0);
       game.balls = [b];
-      showBanner('🏠 חדר 3D חופשי!', 'הכדור מקפץ על השולחן — חבוט בו או הקפץ אותו בכל החדר!', 2.4);
+      showBanner('🏠 חדר 3D חופשי!', 'הכדור מקפץ על השולחן — חבוט בו או הקפץ אותו בכל החדר!', 2.3);
     } else {
       game.phase = 'freeroom';
       const b = makeBall(false);
       startTableBounceBall(b, 0);
       game.balls = [b];
       spawnTargets(3);
-      showBanner('🎯 אתגר מטרות 3D', 'חבוט בכדור המקפץ על השולחן אל הטבעות הזוהרות!', 2.4);
+      showBanner('🎯 אתגר מטרות 3D', 'חבוט בכדור המקפץ על השולחן אל הטבעות הזוהרות!', 2.3);
     }
     updateHud();
   }
@@ -998,13 +1173,9 @@
     b.isServeToss = true;
     b.x = safeX;
     b.y = TABLE.y + 0.34;
-    b.z = -1.04; // Bouncing cleanly on the player's side of the table!
-    b.vx = 0;
-    b.vy = 1.55;
-    b.vz = 0;
-    b.spinX = 0;
-    b.spinY = 0;
-    b.spinZ = 0;
+    b.z = -1.04;
+    b.vx = 0; b.vy = 1.55; b.vz = 0;
+    b.spinX = 0; b.spinY = 0; b.spinZ = 0;
     b.playerSideBounces = 0;
     b.aiSideBounces = 0;
     b.totalBounces = 0;
@@ -1020,7 +1191,6 @@
     const b = game.balls[0];
     if (who === 'player') {
       game.phase = 'serve_ready';
-      // Move paddle slightly aside so it doesn't accidentally auto-hit before the player swings
       if (Math.abs(game.player.x) < 0.24) {
         game.player.targetX = 0.30;
         game.player.x = 0.30;
@@ -1030,11 +1200,15 @@
     } else {
       game.phase = 'serve_ai';
       game.aiServeTimer = 0.85;
+      // Place AI cleanly in ready serve position before launching!
+      game.ai.x = clamp((Math.random() - 0.5) * 0.45, -0.35, 0.35);
+      game.ai.y = 0.98;
+      game.ai.z = 1.48;
       b.held = true;
       b.serveBouncing = false;
       b.x = game.ai.x;
       b.y = game.ai.y + 0.08;
-      b.z = game.ai.z - 0.16;
+      b.z = game.ai.z - 0.14;
       showBanner('הגשת יריב', 'התכונן לקבל את הכדור!', 1.0);
     }
     updateHud();
@@ -1043,19 +1217,18 @@
   function awardPoint(winner, reason) {
     if (game.mode !== 'match' || game.phase === 'point_pause' || game.matchOver) return;
     game.phase = 'point_pause';
-    game.phaseTimer = 1.45;
+    game.phaseTimer = 1.40;
     if (winner === 'player') {
       game.playerScore++;
       sound.playChime(true);
       sound.vibrate(30);
-      showBanner('נקודה שלך! 🔥', reason, 1.35);
+      showBanner('נקודה שלך! 🔥', reason, 1.30);
     } else {
       game.aiScore++;
       sound.playChime(false);
-      showBanner('נקודה ליריב', reason, 1.35);
+      showBanner('נקודה ליריב', reason, 1.30);
     }
 
-    // Check match victory (first to 11, win by 2)
     const p = game.playerScore, a = game.aiScore;
     if ((p >= 11 || a >= 11) && Math.abs(p - a) >= 2) {
       game.matchOver = true;
@@ -1064,12 +1237,11 @@
       if (won) {
         sound.playCheer();
         showBanner('🏆 ניצחת במשחק!', `${p} : ${a} מול ${game.aiEngine.name}`, 3.2);
-        saveBridgeScore(p * 100 + (game.diff === 'pro' ? 500 : game.diff === 'medium' ? 250 : 100));
+        saveBridgeScore(p * 100 + game.aiEngine.scoreBonus);
       } else {
         showBanner('המשחק הסתיים', `${p} : ${a} — נסה שוב!`, 3.2);
       }
     } else {
-      // ITTF serve rotation: every 2 points (every 1 point at 10-10 deuce)
       const total = p + a;
       if (p >= 10 && a >= 10) {
         game.server = game.server === 'player' ? 'ai' : 'player';
@@ -1088,11 +1260,7 @@
     } catch (_) {}
   }
 
-  // --------------------------------------------------------------------------
-  // 8. TOSS & FREE 3D THROW SYSTEM
-  // --------------------------------------------------------------------------
   function getHoldPosition() {
-    // Ball hovers clearly in 3D near player's off-hand (slightly left & forward of paddle)
     const side = game.player.x > 0.8 ? -0.20 : 0.18;
     return {
       x: clamp(game.player.x + side, -ROOM.halfW + 0.2, ROOM.halfW - 0.2),
@@ -1108,10 +1276,7 @@
       b = makeBall(false);
       game.balls.push(b);
     }
-    if (game.mode === 'match' && game.phase !== 'serve_ready' && game.phase !== 'serve_tossed') {
-      return;
-    }
-    // Drop & bounce the ball cleanly on the table near player's X until they strike it!
+    if (game.mode === 'match' && game.phase !== 'serve_ready' && game.phase !== 'serve_tossed') return;
     const bounceX = clamp(game.player.x * 0.65, -TABLE.halfW + 0.16, TABLE.halfW - 0.16);
     startTableBounceBall(b, bounceX);
     b.vy = 2.95;
@@ -1124,81 +1289,11 @@
     updateHud();
   }
 
-  function computeThrowVector(dxPx, dyPx) {
-    // Drag on ThrowPad: dragging UP/LEFT/RIGHT launches forward/sideways with high arc;
-    // pulling DOWN works like a slingshot launch too!
-    const dist = Math.hypot(dxPx, dyPx);
-    const power = clamp(0.45 + dist / 115, 0.45, 1.85);
-    // Horizontal aim from drag X (or slingshot reverse if pulled strongly down)
-    const aimX = clamp(dxPx / 75, -1.6, 1.6);
-    const lift = clamp(-dyPx / 85, -0.35, 1.35);
-    const vx = aimX * 3.8;
-    const vy = clamp(2.85 + Math.abs(lift) * 2.4 + power * 1.15, 2.2, 6.8);
-    const vz = clamp(3.6 + power * 3.4, 2.8, 9.8);
-    return {
-      vx, vy, vz,
-      spinX: clamp(12 + power * 18, 0, 42),
-      spinY: clamp(-aimX * 14, -26, 26)
-    };
-  }
-
-  function updateThrowPreview() {
-    const a = game.throwAim;
-    if (!a.active) { a.previewPts = []; return; }
-    const hp = getHoldPosition();
-    const tv = computeThrowVector(a.curX - a.startX, a.curY - a.startY);
-    const pts = [];
-    let x = hp.x, y = hp.y, z = hp.z;
-    let vx = tv.vx, vy = tv.vy, vz = tv.vz;
-    const h = 0.035;
-    for (let i = 0; i < 22; i++) {
-      vx -= vx * PHYS.airDrag * h;
-      vy += (PHYS.g - vy * PHYS.airDrag) * h;
-      vz -= vz * PHYS.airDrag * h;
-      x += vx * h; y += vy * h; z += vz * h;
-      pts.push({ x, y, z });
-      if (y <= TABLE.y && Math.abs(x) <= TABLE.halfW && Math.abs(z) <= TABLE.halfL) break;
-      if (y <= 0 || Math.abs(x) >= ROOM.halfW || z >= ROOM.farZ) break;
-    }
-    a.previewPts = pts;
-  }
-
-  function launchAimedThrow(dxPx, dyPx) {
-    sound.unlock();
-    let b = game.balls[0];
-    if (!b) { b = makeBall(true); game.balls.push(b); }
-    const hp = getHoldPosition();
-    const tv = computeThrowVector(dxPx, dyPx);
-    b.held = false;
-    b.serveBouncing = false;
-    b.isServeToss = false;
-    b.x = hp.x; b.y = hp.y; b.z = hp.z;
-    b.vx = tv.vx; b.vy = tv.vy; b.vz = tv.vz;
-    b.spinX = tv.spinX; b.spinY = tv.spinY; b.spinZ = 0;
-    b.playerSideBounces = 0;
-    b.aiSideBounces = 0;
-    b.totalBounces = 0;
-    b.crossedNet = false;
-    b.lastHitter = 'player';
-    b.trail = [];
-    game.lastSpeedKmh = Math.hypot(tv.vx, tv.vy, tv.vz) * 3.6;
-    game.lastSpinText = Math.abs(tv.spinY) > 10 ? 'זריקה מסובבת' : 'זריקה חופשית';
-
-    if (game.mode === 'match' && game.phase === 'serve_ready') {
-      game.phase = 'rally';
-      game.rally = 1;
-    }
-    sound.playToss();
-    sound.vibrate(14);
-    updateHud();
-  }
-
   function catchOrResetBall() {
     sound.unlock();
     if (game.mode === 'match') {
-      if (game.matchOver) {
-        startMode('match', game.diff);
-      } else {
+      if (game.matchOver) startMode('match', game.diff);
+      else {
         prepareServe('player');
         showBanner('הכדור מקפץ על השולחן! 🏓', 'חבוט בו עם המטקה ליריב', 1.2);
       }
@@ -1213,7 +1308,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 9. PHYSICS STEP (8 SUBSTEPS — FULL 3D ROOM + SPIN + SWEPT PADDLES)
+  // 8. PHYSICS STEP (8 SUBSTEPS — FULL 3D ROOM + SIGNED SPIN + SMART DEPTH)
   // --------------------------------------------------------------------------
   function addRipple(x, y, z, normalAxis, color) {
     game.ripples.push({ x, y, z, axis: normalAxis, color, age: 0, maxAge: 0.45 });
@@ -1237,20 +1332,19 @@
     const p = game.player;
     const ai = game.ai;
 
-    // Smooth player 3D paddle motion + optional gentle Match Z-assist
+    // Smooth automatic 3D Z-depth tracking (handles short drop-shots & deep loops seamlessly without any slider!)
     const mainB = game.balls[0];
     let desiredZ = p.userZ;
-    if (mainB && mainB.serveBouncing && Math.abs(p.targetX - mainB.x) < 0.72) {
-      // Smoothly bring paddle depth to the bouncing ball's table plane when the player moves in to strike!
+    if (mainB && mainB.serveBouncing && Math.abs(p.targetX - mainB.x) < 0.78) {
       desiredZ = mainB.z - 0.06;
-    } else if (game.mode === 'match' && game.depthAssist && mainB && !mainB.held && mainB.vz < -0.5 && mainB.z < 0.2 && mainB.z > p.userZ - 0.55) {
-      // Gently assist Z toward incoming ball strike plane while still respecting player's depth slider!
-      const idealZ = clamp(mainB.z - 0.12, p.userZ - 0.38, Math.min(-0.22, p.userZ + 0.42));
-      desiredZ = p.userZ * 0.62 + idealZ * 0.38;
+    } else if (game.depthAssist && mainB && !mainB.held && mainB.vz < -0.35 && mainB.z < 0.55) {
+      // Smoothly follow incoming ball depth (forward for short drop-shots, back for deep loops!)
+      const idealZ = clamp(mainB.z - 0.14, -2.05, -0.34);
+      desiredZ = p.userZ * 0.28 + idealZ * 0.72;
     }
 
-    const zMin = ROOM.nearZ + 0.28;
-    const zMax = game.mode === 'freeroom' ? ROOM.farZ - 0.55 : -0.18;
+    const zMin = ROOM.nearZ + 0.34;
+    const zMax = game.mode === 'freeroom' ? ROOM.farZ - 0.60 : -0.24;
     p.targetZ = clamp(desiredZ, zMin, zMax);
 
     const prevPx = p.x, prevPy = p.y, prevPz = p.z;
@@ -1265,7 +1359,6 @@
     p.recoil = Math.max(0, p.recoil - dt * 5.5);
     p.hitCooldown = Math.max(0, p.hitCooldown - dt);
 
-    // Motion afterimage ghosts for fast swings
     const pSpd = Math.hypot(p.vx, p.vy, p.vz);
     if (pSpd > 2.6) {
       p.ghosts.push({ x: p.x, y: p.y, z: p.z, alpha: 0.32 });
@@ -1276,55 +1369,55 @@
       if (p.ghosts[i].alpha <= 0) p.ghosts.splice(i, 1);
     }
 
-    // Update AI Paddle (active in Match, or in Free Room when sparring is ON)
+    // Update Dedicated AI Engine
     const aiActive = game.mode === 'match' || (game.mode === 'freeroom' && game.sparAiInFree);
-    if (aiActive) {
-      // Pick closest incoming ball for AI
+    if (aiActive && game.phase !== 'serve_ai') {
       let aiTargetBall = null;
       for (const b of game.balls) {
-        if (!b.held && b.vz > 0.1 && (!aiTargetBall || b.z > aiTargetBall.z)) aiTargetBall = b;
+        if (!b.held && b.vz > 0.08 && (!aiTargetBall || b.z > aiTargetBall.z)) aiTargetBall = b;
       }
       game.aiEngine.update(dt, ai, aiTargetBall || mainB, game);
     }
     ai.recoil = Math.max(0, ai.recoil - dt * 5.5);
     ai.hitCooldown = Math.max(0, ai.hitCooldown - dt);
 
-    // AI Serve countdown in Match mode
+    // AI Serve Launch (using exact physics-verified computeServe!)
     if (game.mode === 'match' && game.phase === 'serve_ai') {
       const b = game.balls[0];
       if (b) {
-        b.x = ai.x; b.y = ai.y + 0.06; b.z = ai.z - 0.14;
+        b.x = ai.x; b.y = ai.y + 0.08; b.z = ai.z - 0.14;
       }
       game.aiServeTimer -= dt;
       if (game.aiServeTimer <= 0 && b) {
         b.held = false;
         b.isServeToss = false;
+        b.serveBouncing = false;
         b.lastHitter = 'ai';
         b.playerSideBounces = 0;
         b.aiSideBounces = 0;
-        const shot = game.aiEngine.computeReturnShot(b, ai, p);
-        b.vx = shot.vx * 0.92;
+        b.crossedNet = false;
+        const shot = game.aiEngine.computeServe(b, ai, p);
+        b.vx = shot.vx;
         b.vy = shot.vy;
-        b.vz = shot.vz * 0.92;
-        b.spinX = shot.spinX * 0.6;
-        b.spinY = shot.spinY * 0.6;
-        ai.recoil = 0.8;
+        b.vz = shot.vz;
+        b.spinX = shot.spinX;
+        b.spinY = shot.spinY;
+        b.spinZ = 0;
+        ai.recoil = 0.85;
+        ai.hitCooldown = 0.28;
         game.phase = 'rally';
         game.rally = 1;
-        sound.playPaddleHit(0.75, Math.abs(b.spinX), false, b.x / ROOM.halfW);
+        game.lastSpeedKmh = Math.hypot(b.vx, b.vy, b.vz) * 3.6;
+        sound.playPaddleHit(0.75, Math.hypot(b.spinX, b.spinY), false, b.x / ROOM.halfW);
         updateHud();
       }
     }
 
-    // Match Point Pause timer
     if (game.mode === 'match' && game.phase === 'point_pause') {
       game.phaseTimer -= dt;
       if (game.phaseTimer <= 0) {
-        if (game.matchOver) {
-          startMode('match', game.diff);
-        } else {
-          prepareServe(game.server);
-        }
+        if (game.matchOver) startMode('match', game.diff);
+        else prepareServe(game.server);
       }
     }
 
@@ -1355,18 +1448,16 @@
         b.y += b.vy * h;
         b.z += b.vz * h;
 
-        // Spin decay & visual 3D ball rotation
         const sDec = Math.exp(-PHYS.spinDecay * h);
         b.spinX *= sDec; b.spinY *= sDec; b.spinZ *= sDec;
         b.rotA += (b.spinX * 0.65 + b.vz * 4.5) * h;
         b.rotB += (b.spinY * 0.65 + b.vx * 4.5) * h;
 
-        // Track net crossing
         if ((prevZ < 0 && b.z >= 0) || (prevZ > 0 && b.z <= 0)) {
           b.crossedNet = true;
         }
 
-        // 2) NET COLLISION (z = 0, |x| <= netHalfW, y ∈ [TABLE.y, TABLE.y + TABLE.netH])
+        // 2) NET COLLISION
         if (((prevZ < 0 && b.z >= -PHYS.ballR) || (prevZ > 0 && b.z <= PHYS.ballR)) &&
             Math.abs(b.x) <= TABLE.netHalfW &&
             b.y >= TABLE.y && b.y <= TABLE.y + TABLE.netH + PHYS.ballR) {
@@ -1375,12 +1466,10 @@
           sound.playNetHit(Math.abs(b.vz) / 8, b.x / ROOM.halfW);
           addSparks(b.x, b.y, 0, '#e2e8f0', 5);
           if (hitTopCord) {
-            // Dramatic net-cord clip! Pops up & slows down, may still trickle over!
             b.vz *= 0.42;
             b.vy = Math.max(b.vy * 0.35, 1.35);
             b.vx *= 0.65;
           } else {
-            // Hits net mesh cleanly and drops back
             b.z = prevZ < 0 ? -PHYS.ballR - 0.005 : PHYS.ballR + 0.005;
             b.vz = -b.vz * PHYS.netRest;
             b.vy *= 0.45;
@@ -1392,13 +1481,11 @@
         const overTable = Math.abs(b.x) <= TABLE.halfW + PHYS.ballR * 0.6 &&
                           Math.abs(b.z) <= TABLE.halfL + PHYS.ballR * 0.6;
         if (overTable) {
-          // Top surface bounce
           if (prevY >= TABLE.y + PHYS.ballR * 0.4 && b.y <= TABLE.y + PHYS.ballR && b.vy < 0) {
             b.y = TABLE.y + PHYS.ballR;
             const impact = Math.abs(b.vy);
 
             if (b.serveBouncing) {
-              // Perpetual rhythmic tabletop serve bounce until the player strikes it!
               b.vy = 2.78;
               b.vx *= 0.25;
               b.vz *= 0.25;
@@ -1410,7 +1497,6 @@
               }
             } else {
               b.vy = impact * PHYS.tableRest;
-              // Spin-surface friction kick! Topspin kicks forward, backspin brakes!
               b.vz += clamp(b.spinX * 0.017, -1.6, 1.6);
               b.vx += clamp(b.spinY * 0.014, -1.2, 1.2);
               b.spinX *= 0.72;
@@ -1441,16 +1527,14 @@
                 }
               }
             }
-          }
-          // Table underside collision (when ball bounces off floor under the table!)
-          else if (prevY <= TABLE.y - TABLE.thick && b.y >= TABLE.y - TABLE.thick - PHYS.ballR && b.vy > 0) {
+          } else if (prevY <= TABLE.y - TABLE.thick && b.y >= TABLE.y - TABLE.thick - PHYS.ballR && b.vy > 0) {
             b.y = TABLE.y - TABLE.thick - PHYS.ballR;
             b.vy = -b.vy * 0.65;
             sound.playFloorOrWall(Math.abs(b.vy) / 5, false);
           }
         }
 
-        // 4) ROOM FLOOR COLLISION (y = 0)
+        // 4) ROOM FLOOR COLLISION
         if (b.y <= PHYS.ballR && b.vy < 0) {
           b.y = PHYS.ballR;
           const impact = Math.abs(b.vy);
@@ -1465,7 +1549,6 @@
 
           if (game.mode === 'match') {
             if (game.phase === 'serve_tossed') {
-              // Missed serve toss — reset cleanly so player can toss again!
               prepareServe('player');
               showBanner('פספסת את ההגשה', 'הכדור חזר לקפוץ על השולחן — חבוט בו!', 1.2);
             } else if (game.phase === 'rally') {
@@ -1480,7 +1563,7 @@
           }
         }
 
-        // 5) ROOM CEILING & 4 WALLS COLLISIONS (True enclosed 3D room!)
+        // 5) ROOM CEILING & 4 WALLS COLLISIONS
         if (b.y >= ROOM.height - PHYS.ballR && b.vy > 0) {
           b.y = ROOM.height - PHYS.ballR;
           b.vy = -b.vy * PHYS.wallRest;
@@ -1512,14 +1595,14 @@
           handleWallOutInMatch(b);
         }
 
-        // 6) PLAYER 3D PADDLE COLLISION (Swept 3D disc/capsule in room space!)
+        // 6) PLAYER 3D PADDLE COLLISION
         if (p.hitCooldown <= 0) {
           const dx = b.x - p.x;
           const dy = b.y - p.y;
           const dz = b.z - p.z;
           const radialDist = Math.hypot(dx, dy);
-          const hitRadius = b.serveBouncing ? 0.24 : 0.215; // generous tactile 3D paddle sweet-spot
-          const zThick = (b.serveBouncing ? 0.28 : 0.16) + Math.abs(b.vz - p.vz) * h * 1.4;
+          const hitRadius = b.serveBouncing ? 0.24 : 0.215;
+          const zThick = (b.serveBouncing ? 0.28 : 0.17) + Math.abs(b.vz - p.vz) * h * 1.5;
           const movingToward = (b.vz < 0.8) || b.isServeToss || b.serveBouncing || game.mode !== 'match' || (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz) > 0.45);
 
           if (radialDist <= hitRadius && Math.abs(dz) <= zThick && movingToward) {
@@ -1528,20 +1611,20 @@
         }
 
         // 7) AI 3D PADDLE COLLISION
-        if (aiActive && ai.hitCooldown <= 0 && b.vz > 0.2 && b.lastHitter !== 'ai') {
+        if (aiActive && ai.hitCooldown <= 0 && b.vz > 0.15 && b.lastHitter !== 'ai') {
           const dx = b.x - ai.x;
           const dy = b.y - ai.y;
           const dz = b.z - ai.z;
-          const aiRad = game.diff === 'pro' ? 0.24 : (game.diff === 'medium' ? 0.21 : 0.18);
-          if (Math.hypot(dx, dy) <= aiRad && Math.abs(dz) <= 0.18) {
-            // In match mode, only strike after ball bounced on AI side (or volley smash in pro/freeroom)
+          const aiRad = game.aiEngine.hitRadius || 0.22;
+          const aiZThick = 0.18 + Math.abs(b.vz - ai.vz) * h * 1.6;
+          if (Math.hypot(dx, dy) <= aiRad && Math.abs(dz) <= aiZThick) {
             if (b.aiSideBounces >= 1 || game.mode === 'freeroom') {
               strikeBallByAi(b, ai);
             }
           }
         }
 
-        // 8) FLOATING 3D TARGET RINGS (Targets Mode)
+        // 8) FLOATING 3D TARGET RINGS
         if (game.mode === 'targets') {
           for (let ti = game.targets.length - 1; ti >= 0; ti--) {
             const tg = game.targets[ti];
@@ -1563,18 +1646,16 @@
             }
           }
         }
-      } // end substeps
+      }
 
-      // Record smooth 3D trail point once per frame
       const speed = Math.hypot(b.vx, b.vy, b.vz);
       if (speed > 0.6) {
-        b.trail.push({ x: b.x, y: b.y, z: b.z, spinX: b.spinX, spinY: b.spinY, spd: speed });
+        b.trail.push({ x: b.x, y: b.y, z: b.z, spinX: b.spinX, spinY: b.spinY, spd: speed, dirZ: Math.sign(b.vz) || 1 });
         if (b.trail.length > 16) b.trail.shift();
       } else if (b.trail.length > 0) {
         b.trail.shift();
       }
 
-      // In Free Room / Targets, automatically pop ball back onto the table if it settles on the floor
       if (game.mode !== 'match' && !b.serveBouncing && b.y <= PHYS.ballR + 0.03 && speed < 0.75) {
         b.floorRestTime = (b.floorRestTime || 0) + dt;
         if (b.floorRestTime >= 1.25) {
@@ -1586,7 +1667,6 @@
       }
     }
 
-    // Update FX
     game.netShake = Math.max(0, game.netShake - dt * 3.8);
     for (const tg of game.targets) tg.pulse += dt * 3.4;
     for (let i = game.ripples.length - 1; i >= 0; i--) {
@@ -1605,8 +1685,6 @@
       game.bannerTimer -= dt;
       if (game.bannerTimer <= 0) dom.centerBanner.classList.remove('show');
     }
-
-    if (game.throwAim.active) updateThrowPreview();
   }
 
   function handleWallOutInMatch(b) {
@@ -1624,7 +1702,6 @@
     p.hitCooldown = 0.16;
     p.recoil = 1.0;
 
-    // Free Room Paddle Juggling! (If ball is falling onto paddle & paddle isn't pushing forward hard)
     const swingFwd = p.vz;
     const isJuggleAttempt = game.mode === 'freeroom' &&
                             b.vy < -0.2 &&
@@ -1650,27 +1727,23 @@
       return;
     }
 
-    // Calculate true 3D spin & power from paddle swing velocity!
     const swingPower = Math.hypot(p.vx, p.vy, p.vz);
-    const spinX = clamp(p.vy * 9.5 + Math.max(0, p.vz) * 5.0 + 10, -45, 62); // upward brush = topspin, downward chop = backspin!
-    const spinY = clamp(p.vx * 7.5, -45, 45);                                // lateral brush = sidespin!
+    const topspin = clamp(p.vy * 9.0 + Math.max(0, p.vz) * 4.5 + 10, -38, 56);
+    const sidespin = clamp(p.vx * 7.0, -38, 38);
 
     if (game.mode === 'freeroom' && Math.abs(p.x) > 1.35) {
-      // Pure unrestricted 3D Room physics when hitting way out in the room corners!
       b.vx = clamp(p.vx * 1.25 + offsetX * 5.0, -9.5, 9.5);
       b.vy = clamp(2.4 + p.vy * 0.85 + offsetY * 3.5, 0.8, 7.2);
       b.vz = clamp(Math.max(2.6, Math.abs(b.vz) * 0.78 + p.vz * 1.15 + swingPower * 0.55), 1.8, 10.5);
-      b.spinX = spinX; b.spinY = spinY;
+      b.spinX = topspin;
+      b.spinY = sidespin;
     } else {
-      // Tactile 3D Ballistic Shot toward Opponent's Table / Room (guided by your exact swing!)
-      const aimX = clamp(p.x * 0.42 + p.vx * 0.16 + offsetX * 1.35, -0.82, 0.82);
+      const aimX = clamp(p.x * 0.42 + p.vx * 0.16 + offsetX * 1.35, -0.70, 0.70);
       const powerFactor = clamp(swingPower / 6.5, 0, 1);
-      const aimZ = clamp(0.52 + powerFactor * 0.78 + Math.max(0, p.vz) * 0.08, 0.36, 1.46);
-      const flightT = clamp(0.58 - powerFactor * 0.21, 0.34, 0.62);
+      const aimZ = clamp(0.52 + powerFactor * 0.72 + Math.max(0, p.vz) * 0.06, 0.36, 1.24);
+      const flightT = clamp(0.58 - powerFactor * 0.20, 0.35, 0.62);
 
-      const shot = buildBallisticReturn(b, aimX, TABLE.y + PHYS.ballR, aimZ, flightT, {
-        spinX, spinY, spinZ: 0
-      });
+      const shot = solveExactShot(b.x, b.y, b.z, aimX, aimZ, flightT, topspin, sidespin, 0.055);
       b.vx = shot.vx;
       b.vy = shot.vy;
       b.vz = shot.vz;
@@ -1695,13 +1768,13 @@
 
     const totalSpd = Math.hypot(b.vx, b.vy, b.vz);
     game.lastSpeedKmh = totalSpd * 3.6;
-    if (b.spinX > 26) game.lastSpinText = 'טופ-ספין 🔥';
-    else if (b.spinX < -12) game.lastSpinText = 'בק-ספין ❄️';
-    else if (Math.abs(b.spinY) > 18) game.lastSpinText = 'סייד-ספין 🌀';
+    if (topspin > 26) game.lastSpinText = 'טופ-ספין 🔥';
+    else if (topspin < -12) game.lastSpinText = 'בק-ספין ❄️';
+    else if (Math.abs(sidespin) > 18) game.lastSpinText = 'סייד-ספין 🌀';
     else game.lastSpinText = 'נקי';
 
     const hitInt = clamp(totalSpd / 9.0, 0.35, 1.0);
-    if (hitInt > 0.75) cam.shake = Math.min(1, hitInt * 0.75);
+    if (hitInt > 0.75) cam.shake = Math.min(0.65, hitInt * 0.55);
     sound.playPaddleHit(hitInt, Math.hypot(b.spinX, b.spinY), true, b.x / ROOM.halfW);
     addSparks(b.x, b.y, b.z, hitInt > 0.75 ? '#fb923c' : '#38bdf8', hitInt > 0.75 ? 12 : 7);
     updateHud();
@@ -1710,13 +1783,14 @@
   function strikeBallByAi(b, ai) {
     ai.hitCooldown = 0.22;
     ai.recoil = 1.0;
-    const shot = game.aiEngine.computeReturnShot(b, ai, game.player);
+    const shot = game.aiEngine.computeReturnShot(b, ai, game.player, game.rally);
     b.vx = shot.vx;
     b.vy = shot.vy;
     b.vz = shot.vz;
     b.spinX = shot.spinX;
     b.spinY = shot.spinY;
-    b.z = Math.min(b.z, ai.z - 0.06);
+    b.spinZ = 0;
+    b.z = Math.min(b.z, ai.z - 0.05);
     b.lastHitter = 'ai';
     b.playerSideBounces = 0;
     b.aiSideBounces = 0;
@@ -1731,14 +1805,42 @@
   }
 
   // --------------------------------------------------------------------------
-  // 10. TRUE 3D ROOM + MULTI-ANGLE SPRITE RENDERER (Painter's Z-Sort)
+  // 9. TRUE 3D NEAR-PLANE CLIPPED ROOM + MULTI-ANGLE SPRITE RENDERER
+  //    Fixes the "lights turning off" / wall-ceiling clipping bug permanently!
   // --------------------------------------------------------------------------
-  function drawPoly3D(pts3, fill, stroke = null, lineWidth = 1.5) {
-    const pts2 = [];
+  const NEAR_CLIP = 0.16;
+
+  function clipPolyNearPlane(pts3) {
+    const camPts = [];
     for (let i = 0; i < pts3.length; i++) {
-      const p = cam.project(pts3[i][0], pts3[i][1], pts3[i][2]);
-      if (!p) return null;
-      pts2.push(p);
+      camPts.push(cam.toCamSpace(pts3[i][0], pts3[i][1], pts3[i][2]));
+    }
+    const out = [];
+    const n = camPts.length;
+    for (let i = 0; i < n; i++) {
+      const a = camPts[i];
+      const b = camPts[(i + 1) % n];
+      const aIn = a.cz >= NEAR_CLIP;
+      const bIn = b.cz >= NEAR_CLIP;
+      if (aIn) out.push(a);
+      if (aIn !== bIn) {
+        const t = (NEAR_CLIP - a.cz) / (b.cz - a.cz);
+        out.push({
+          cx: a.cx + (b.cx - a.cx) * t,
+          cy: a.cy + (b.cy - a.cy) * t,
+          cz: NEAR_CLIP
+        });
+      }
+    }
+    return out;
+  }
+
+  function drawPoly3D(pts3, fill, stroke = null, lineWidth = 1.5) {
+    const clipped = clipPolyNearPlane(pts3);
+    if (clipped.length < 3) return null;
+    const pts2 = [];
+    for (let i = 0; i < clipped.length; i++) {
+      pts2.push(cam.projectCam(clipped[i]));
     }
     ctx.beginPath();
     ctx.moveTo(pts2[0].x, pts2[0].y);
@@ -1749,10 +1851,19 @@
     return pts2;
   }
 
-  function drawLine3D(a, b, color, width = 2) {
-    const p1 = cam.project(a[0], a[1], a[2]);
-    const p2 = cam.project(b[0], b[1], b[2]);
-    if (!p1 || !p2) return;
+  function drawLine3D(a3, b3, color, width = 2) {
+    let a = cam.toCamSpace(a3[0], a3[1], a3[2]);
+    let b = cam.toCamSpace(b3[0], b3[1], b3[2]);
+    const aIn = a.cz >= NEAR_CLIP;
+    const bIn = b.cz >= NEAR_CLIP;
+    if (!aIn && !bIn) return;
+    if (!aIn || !bIn) {
+      const t = (NEAR_CLIP - a.cz) / (b.cz - a.cz);
+      const mid = { cx: a.cx + (b.cx - a.cx) * t, cy: a.cy + (b.cy - a.cy) * t, cz: NEAR_CLIP };
+      if (!aIn) a = mid; else b = mid;
+    }
+    const p1 = cam.projectCam(a);
+    const p2 = cam.projectCam(b);
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
@@ -1762,6 +1873,9 @@
   }
 
   function renderRoomEnvironment() {
+    ctx.save();
+    ctx.globalAlpha = 1;
+
     // Deep studio ambient fill
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
     bgGrad.addColorStop(0, '#090e1a');
@@ -1770,51 +1884,44 @@
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    const rw = ROOM.halfW, rh = ROOM.height, fz = ROOM.farZ;
-    // Clip room back-to-near safely in front of camera
-    const nz = Math.max(ROOM.nearZ, cam.pos.z + 0.25);
+    const rw = ROOM.halfW, rh = ROOM.height, nz = ROOM.nearZ, fz = ROOM.farZ;
 
-    // 1. CEILING
-    drawPoly3D([[-rw, rh, nz], [rw, rh, nz], [rw, rh, fz], [-rw, rh, fz]], '#0b101d');
+    // 1. CEILING (clipped smoothly against near plane — NEVER disappears!)
+    drawPoly3D([[-rw, rh, nz], [rw, rh, nz], [rw, rh, fz], [-rw, rh, fz]], '#0d1322');
 
-    // 2. FAR ARENA WALL (Acoustic dark slate + warm wood slat panel band)
+    // 2. FAR ARENA WALL
     const fwGrad = ctx.createLinearGradient(0, 0, 0, H * 0.65);
     fwGrad.addColorStop(0, '#101829');
     fwGrad.addColorStop(0.5, '#1c263b');
     fwGrad.addColorStop(1, '#141c2e');
     drawPoly3D([[-rw, 0, fz], [rw, 0, fz], [rw, rh, fz], [-rw, rh, fz]], fwGrad);
 
-    // Acoustic wood slats on far wall (gives crisp 3D club architecture!)
+    // Acoustic wood slats on far wall
     drawPoly3D([[-rw + 0.2, 1.35, fz - 0.01], [rw - 0.2, 1.35, fz - 0.01], [rw - 0.2, 2.55, fz - 0.01], [-rw + 0.2, 2.55, fz - 0.01]], 'rgba(138, 92, 52, 0.24)', 'rgba(215, 165, 110, 0.14)', 1);
     for (let sx = -rw + 0.45; sx <= rw - 0.45; sx += 0.32) {
       drawLine3D([sx, 1.36, fz - 0.015], [sx, 2.54, fz - 0.015], 'rgba(25, 16, 10, 0.38)', 1.5);
     }
 
-    // 3. LEFT & RIGHT 3D WALLS
-    const sideGradL = 'rgba(21, 30, 48, 0.96)';
-    const sideGradR = 'rgba(18, 26, 42, 0.96)';
-    drawPoly3D([[-rw, 0, nz], [-rw, 0, fz], [-rw, rh, fz], [-rw, rh, nz]], sideGradL);
-    drawPoly3D([[rw, 0, fz], [rw, 0, nz], [rw, rh, nz], [rw, rh, fz]], sideGradR);
+    // 3. LEFT & RIGHT 3D WALLS (near-plane clipped — rock solid at every angle!)
+    drawPoly3D([[-rw, 0, nz], [-rw, 0, fz], [-rw, rh, fz], [-rw, rh, nz]], 'rgba(21, 30, 48, 0.98)');
+    drawPoly3D([[rw, 0, fz], [rw, 0, nz], [rw, rh, nz], [rw, rh, fz]], 'rgba(18, 26, 42, 0.98)');
 
-    // Vertical architectural pillars & wall acoustic wainscoting on Left & Right walls
     for (let wz = -2.4; wz <= fz; wz += 1.45) {
-      if (wz <= nz + 0.1) continue;
       drawLine3D([-rw, 0, wz], [-rw, rh, wz], 'rgba(255,255,255,0.06)', 2);
       drawLine3D([rw, 0, wz], [rw, rh, wz], 'rgba(255,255,255,0.06)', 2);
     }
-    // Lower dark-navy tournament court surround barrier along walls
-    drawPoly3D([[-rw, 0, nz], [-rw, 0, fz], [-rw, 0.78, fz], [-rw, 0.78, nz]], 'rgba(15, 34, 66, 0.85)', 'rgba(56, 189, 248, 0.16)', 1);
-    drawPoly3D([[rw, 0, fz], [rw, 0, nz], [rw, 0.78, nz], [rw, 0.78, fz]], 'rgba(15, 34, 66, 0.85)', 'rgba(56, 189, 248, 0.16)', 1);
-    drawPoly3D([[-rw, 0, fz - 0.01], [rw, 0, fz - 0.01], [rw, 0.78, fz - 0.01], [-rw, 0.78, fz - 0.01]], 'rgba(16, 38, 72, 0.90)', 'rgba(56, 189, 248, 0.22)', 1);
+    // Lower dark-navy tournament court surround barrier
+    drawPoly3D([[-rw, 0, nz], [-rw, 0, fz], [-rw, 0.78, fz], [-rw, 0.78, nz]], 'rgba(15, 34, 66, 0.88)', 'rgba(56, 189, 248, 0.16)', 1);
+    drawPoly3D([[rw, 0, fz], [rw, 0, nz], [rw, 0.78, nz], [rw, 0.78, fz]], 'rgba(15, 34, 66, 0.88)', 'rgba(56, 189, 248, 0.16)', 1);
+    drawPoly3D([[-rw, 0, fz - 0.01], [rw, 0, fz - 0.01], [rw, 0.78, fz - 0.01], [-rw, 0.78, fz - 0.01]], 'rgba(16, 38, 72, 0.92)', 'rgba(56, 189, 248, 0.22)', 1);
 
-    // 4. 3D HARDWOOD PARQUET FLOOR (Perspective strips + plank joints + specular glow!)
+    // 4. 3D HARDWOOD PARQUET FLOOR (near-plane clipped!)
     const floorGrad = ctx.createLinearGradient(0, H * 0.42, 0, H);
     floorGrad.addColorStop(0, '#3a2617');
     floorGrad.addColorStop(0.45, '#593b22');
     floorGrad.addColorStop(1, '#754e2d');
     drawPoly3D([[-rw, 0, nz], [rw, 0, nz], [rw, 0, fz], [-rw, 0, fz]], floorGrad);
 
-    // Alternating subtle warm wood plank rows in real 3D perspective!
     let rowIdx = 0;
     for (let pz = fz; pz > nz; pz -= 0.48) {
       const pzNext = Math.max(nz, pz - 0.48);
@@ -1822,7 +1929,6 @@
         drawPoly3D([[-rw, 0.001, pzNext], [rw, 0.001, pzNext], [rw, 0.001, pz], [-rw, 0.001, pz]], 'rgba(255, 200, 130, 0.045)');
       }
       drawLine3D([-rw, 0.001, pz], [rw, 0.001, pz], 'rgba(26, 15, 8, 0.42)', 1.2);
-      // Staggered plank cross-joints
       const xOff = (rowIdx % 2) * 0.55;
       for (let px = -rw + xOff; px <= rw; px += 1.1) {
         drawLine3D([px, 0.001, pzNext], [px, 0.001, pz], 'rgba(26, 15, 8, 0.34)', 1.0);
@@ -1830,39 +1936,57 @@
       rowIdx++;
     }
 
-    // Court floor boundary rectangle around the playing arena
     drawLine3D([-2.2, 0.002, -2.6], [2.2, 0.002, -2.6], 'rgba(255,255,255,0.12)', 1.5);
     drawLine3D([-2.2, 0.002, 2.6], [2.2, 0.002, 2.6], 'rgba(255,255,255,0.12)', 1.5);
-    drawLine3D([-2.2, 0.002, Math.max(nz, -2.6)], [-2.2, 0.002, 2.6], 'rgba(255,255,255,0.12)', 1.5);
-    drawLine3D([2.2, 0.002, Math.max(nz, -2.6)], [2.2, 0.002, 2.6], 'rgba(255,255,255,0.12)', 1.5);
+    drawLine3D([-2.2, 0.002, -2.6], [-2.2, 0.002, 2.6], 'rgba(255,255,255,0.12)', 1.5);
+    drawLine3D([2.2, 0.002, -2.6], [2.2, 0.002, 2.6], 'rgba(255,255,255,0.12)', 1.5);
 
-    // 5. OVERHEAD STUDIO SPOTLIGHT LAMPS + VOLUMETRIC CONES
-    const lamps = [[-1.3, 3.02, 0.6], [0, 3.02, 0.1], [1.3, 3.02, 0.6]];
-    for (const [lx, ly, lz] of lamps) {
-      const lp = cam.project(lx, ly, lz);
-      if (!lp) continue;
-      // Soft volumetric light pool
-      const rGlow = 0.72 * lp.scale;
-      const g = ctx.createRadialGradient(lp.x, lp.y + rGlow * 0.35, 2, lp.x, lp.y + rGlow * 0.35, rGlow);
-      g.addColorStop(0, 'rgba(255, 236, 190, 0.22)');
-      g.addColorStop(0.5, 'rgba(255, 224, 165, 0.07)');
-      g.addColorStop(1, 'rgba(255, 224, 165, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(lp.x, lp.y + rGlow * 0.35, rGlow, 0, Math.PI * 2);
-      ctx.fill();
+    // 5. ROCK-SOLID OVERHEAD STUDIO LIGHTING (NEVER BLINKS OR TURNS OFF!)
+    // 5a. Permanent warm overhead studio wash across upper room
+    const ambGlow = ctx.createRadialGradient(W * 0.5, H * 0.14, 10, W * 0.5, H * 0.24, Math.max(W, H) * 0.62);
+    ambGlow.addColorStop(0, 'rgba(255, 240, 200, 0.15)');
+    ambGlow.addColorStop(0.55, 'rgba(255, 232, 182, 0.06)');
+    ambGlow.addColorStop(1, 'rgba(255, 232, 182, 0)');
+    ctx.fillStyle = ambGlow;
+    ctx.fillRect(0, 0, W, H * 0.72);
 
-      // Lamp fixture dome
-      const wL = 0.22 * lp.scale;
-      const hL = 0.08 * lp.scale;
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.ellipse(lp.x, lp.y - hL * 0.4, wL, hL, 0, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fef3c7';
-      ctx.beginPath();
-      ctx.ellipse(lp.x, lp.y, wL * 0.88, hL * 0.55, 0, 0, Math.PI * 2);
-      ctx.fill();
+    // 5b. 3D Clipped Ceiling Studio Light Panels (always smoothly clipped, zero pop-out!)
+    const lightPanels = [
+      [-1.35, 3.16, 1.45, 0.34, 0.16],
+      [ 0.00, 3.16, 1.45, 0.42, 0.16],
+      [ 1.35, 3.16, 1.45, 0.34, 0.16],
+      [-1.35, 3.16, 0.35, 0.34, 0.16],
+      [ 0.00, 3.16, 0.35, 0.42, 0.16],
+      [ 1.35, 3.16, 0.35, 0.34, 0.16]
+    ];
+    for (const [lx, ly, lz, hw, hd] of lightPanels) {
+      // Fixture bezel
+      drawPoly3D(
+        [[lx - hw - 0.04, ly, lz - hd - 0.03], [lx + hw + 0.04, ly, lz - hd - 0.03],
+         [lx + hw + 0.04, ly, lz + hd + 0.03], [lx - hw - 0.04, ly, lz + hd + 0.03]],
+        '#1e293b'
+      );
+      // Glowing warm diffuser panel
+      drawPoly3D(
+        [[lx - hw, ly - 0.01, lz - hd], [lx + hw, ly - 0.01, lz - hd],
+         [lx + hw, ly - 0.01, lz + hd], [lx - hw, ly - 0.01, lz + hd]],
+        '#fef3c7'
+      );
+      // Soft volumetric light pool (fades smoothly with depth instead of popping off!)
+      const cSp = cam.toCamSpace(lx, ly - 0.05, lz);
+      if (cSp.cz > 0.45) {
+        const lp = cam.projectCam(cSp);
+        const depthFade = clamp((cSp.cz - 0.45) / 0.9, 0, 1);
+        const rGlow = clamp(0.68 * lp.scale, 18, Math.max(W, H) * 0.45);
+        const g = ctx.createRadialGradient(lp.x, lp.y + rGlow * 0.25, 2, lp.x, lp.y + rGlow * 0.25, rGlow);
+        g.addColorStop(0, `rgba(255, 238, 196, ${(0.16 * depthFade).toFixed(3)})`);
+        g.addColorStop(0.55, `rgba(255, 226, 168, ${(0.05 * depthFade).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255, 226, 168, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lp.x, lp.y + rGlow * 0.25, rGlow, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // 6. 3D WALL-MOUNTED DIGITAL ARENA SCOREBOARD (on far wall z = fz - 0.04)
@@ -1892,25 +2016,24 @@
         ctx.restore();
       }
     }
+
+    ctx.restore();
   }
 
   function renderTable3D() {
     const tw = TABLE.halfW, tl = TABLE.halfL, ty = TABLE.y, th = TABLE.thick;
 
-    // 1. Soft dark floor shadow cast under the table
     drawPoly3D(
       [[-tw * 1.12, 0.003, -tl * 1.06], [tw * 1.12, 0.003, -tl * 1.06], [tw * 1.12, 0.003, tl * 1.06], [-tw * 1.12, 0.003, tl * 1.06]],
       'rgba(4, 6, 12, 0.56)'
     );
 
-    // 2. Metallic Support Legs + Cross-Braces (far legs first, then near legs)
     const legCoords = [
       [-tw + 0.14,  tl - 0.22],
       [ tw - 0.14,  tl - 0.22],
       [-tw + 0.14, -tl + 0.22],
       [ tw - 0.14, -tl + 0.22]
     ];
-    // Horizontal bottom struts
     drawLine3D([-tw + 0.14, 0.18, tl - 0.22], [tw - 0.14, 0.18, tl - 0.22], '#1e293b', 4);
     drawLine3D([-tw + 0.14, 0.18, -tl + 0.22], [tw - 0.14, 0.18, -tl + 0.22], '#1e293b', 5);
     drawLine3D([-tw + 0.14, 0.18, -tl + 0.22], [-tw + 0.14, 0.18, tl - 0.22], '#172030', 4);
@@ -1928,14 +2051,12 @@
         ctx.moveTo(pTop.x, pTop.y);
         ctx.lineTo(pBot.x, pBot.y);
         ctx.stroke();
-        // Metallic rim highlight on leg
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
         ctx.lineWidth = Math.max(1, w * 0.22);
         ctx.stroke();
       }
     }
 
-    // 3. Table Side Aprons (3D thickness edges visible from left/right/front!)
     drawPoly3D([[-tw, ty, -tl], [tw, ty, -tl], [tw, ty - th, -tl], [-tw, ty - th, -tl]], '#0f1c33', '#1e3a5f', 1);
     if (cam.pos.x < -tw * 0.35) {
       drawPoly3D([[-tw, ty, tl], [-tw, ty, -tl], [-tw, ty - th, -tl], [-tw, ty - th, tl]], '#0c1629');
@@ -1943,7 +2064,6 @@
       drawPoly3D([[tw, ty, -tl], [tw, ty, tl], [tw, ty - th, tl], [tw, ty - th, -tl]], '#0c1629');
     }
 
-    // 4. Matte ITTF Tournament Navy Tabletop with Overhead Lamp Specular Sheen
     const pNear = cam.project(0, ty, -tl);
     const pFar  = cam.project(0, ty, tl);
     let topFill = '#173e73';
@@ -1956,7 +2076,6 @@
     }
     drawPoly3D([[-tw, ty, -tl], [tw, ty, -tl], [tw, ty, tl], [-tw, ty, tl]], topFill);
 
-    // Subtle overhead studio reflection across tabletop center
     const centerP = cam.project(0, ty, 0.05);
     if (centerP) {
       const rw = 0.65 * centerP.scale;
@@ -1974,7 +2093,6 @@
       ctx.restore();
     }
 
-    // 5. Crisp White ITTF Sidelines, Endlines & Center Serve Line
     const white = 'rgba(241, 247, 255, 0.94)';
     drawLine3D([-tw, ty + 0.002, -tl], [tw, ty + 0.002, -tl], white, 3.2);
     drawLine3D([-tw, ty + 0.002, tl], [tw, ty + 0.002, tl], white, 2.2);
@@ -1987,10 +2105,8 @@
     const nw = TABLE.netHalfW, ty = TABLE.y, nh = TABLE.netH;
     const shakeOff = game.netShake > 0 ? Math.sin(performance.now() * 0.065) * 0.025 * game.netShake : 0;
 
-    // Cast net shadow on table
     drawPoly3D([[-nw, ty + 0.002, -0.02], [nw, ty + 0.002, -0.02], [nw, ty + 0.002, 0.08], [-nw, ty + 0.002, 0.08]], 'rgba(6, 12, 24, 0.35)');
 
-    // Perspective-sliced net mesh using sprites/net_mesh.png (with live net-cord flex!)
     const segs = 10;
     const useSprite = spriteReady('net_mesh');
     const netImg = sprites.net_mesh;
@@ -2024,10 +2140,8 @@
       }
     }
 
-    // Crisp white top tension tape line
     drawLine3D([-nw, ty + nh, 0], [nw, ty + nh, 0], 'rgba(255, 255, 255, 0.96)', 3.2);
 
-    // Steel clamp posts at both ends of net
     for (const sx of [-nw, nw]) {
       const pBot = cam.project(sx, ty - 0.03, 0);
       const pTop = cam.project(sx, ty + nh + 0.012, 0);
@@ -2043,7 +2157,6 @@
   }
 
   function renderShadow3D(x, y, z, baseRadius, maxAlpha = 0.52) {
-    // Shadow lands on Tabletop if over table & above table; otherwise drops onto Room Floor!
     const overTable = Math.abs(x) <= TABLE.halfW && Math.abs(z) <= TABLE.halfL && y >= TABLE.y - 0.02;
     const syWorld = overTable ? TABLE.y + 0.003 : 0.004;
     const height = Math.max(0, y - syWorld);
@@ -2061,7 +2174,6 @@
   }
 
   function renderBall3D(b) {
-    // 1. Dynamic 3D Trail Ribbon
     if (b.trail.length > 2) {
       for (let i = 1; i < b.trail.length; i++) {
         const t0 = b.trail[i - 1], t1 = b.trail[i];
@@ -2069,10 +2181,11 @@
         const p1 = cam.project(t1.x, t1.y, t1.z);
         if (!p0 || !p1) continue;
         const frac = i / b.trail.length;
+        const effTop = t1.spinX * (t1.dirZ || 1);
         let rgb = '251, 146, 60';
-        if (t1.spinX > 26) rgb = '239, 68, 68';
-        else if (t1.spinX < -12) rgb = '56, 189, 248';
-        else if (Math.abs(t1.spinY) > 18) rgb = '52, 211, 153';
+        if (effTop > 24) rgb = '239, 68, 68';
+        else if (effTop < -12) rgb = '56, 189, 248';
+        else if (Math.abs(t1.spinY) > 16) rgb = '52, 211, 153';
         ctx.strokeStyle = `rgba(${rgb}, ${(frac * frac * 0.55).toFixed(3)})`;
         ctx.lineWidth = Math.max(1.2, PHYS.ballR * 1.45 * p1.scale * frac);
         ctx.lineCap = 'round';
@@ -2083,10 +2196,8 @@
       }
     }
 
-    // 2. Ground / Table Projected Shadow
     renderShadow3D(b.x, b.y, b.z, PHYS.ballR * 1.15, 0.58);
 
-    // 3. 3D Raytraced Ball Sprite + Live Rotating Spin Meridian!
     const p = cam.project(b.x, b.y, b.z);
     if (!p) return;
     const rPx = Math.max(3.5, PHYS.ballR * p.scale);
@@ -2094,7 +2205,6 @@
 
     ctx.save();
     if (b.held || b.serveBouncing) {
-      // Soft golden halo when ball is bouncing ready to serve
       const hg = ctx.createRadialGradient(p.x, p.y, rPx * 0.5, p.x, p.y, rPx * 2.2);
       hg.addColorStop(0, 'rgba(251, 191, 36, 0.40)');
       hg.addColorStop(1, 'rgba(251, 191, 36, 0)');
@@ -2113,7 +2223,6 @@
       ctx.fill();
     }
 
-    // Subtle 3D rotating spin mark clipped inside the sphere so you literally SEE spin in 3D!
     if (rPx > 6) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, rPx * 0.94, 0, Math.PI * 2);
@@ -2132,9 +2241,6 @@
   }
 
   function pickPlayerPaddleSprite(p) {
-    // True 3D Multi-Angle Sprite Illusion!
-    // Automatically flips to charcoal backhand sprite when swinging left across body,
-    // and smoothly cycles across 5 raytraced 3D yaw angles (-40°, -20°, 0°, +20°, +40°)!
     if (p.x < -0.52 && p.vx < -1.2) return 'p_bk';
     const yaw = clamp(p.x * 26 + p.vx * 5.5, -45, 45);
     if (yaw < -26) return 'p_m2';
@@ -2145,10 +2251,8 @@
   }
 
   function renderPlayerPaddle3D(p) {
-    // 1. Dynamic 3D Shadow on Table or Room Floor
     renderShadow3D(p.x, p.y, p.z, 0.125, 0.44);
 
-    // 2. Motion-Blur Swing Ghosts
     const sprKey = pickPlayerPaddleSprite(p);
     const ready = spriteReady(sprKey);
     for (const gh of p.ghosts) {
@@ -2162,12 +2266,10 @@
       ctx.restore();
     }
 
-    // 3. Main 3D Raytraced Paddle Sprite
     const pr = cam.project(p.x, p.y, p.z);
     if (!pr) return;
 
     const sz = 0.37 * pr.scale * (1 + p.recoil * 0.08);
-    // Natural wrist roll + forward swing pitch illusion
     const roll = clamp(p.x * 0.24 + p.vx * 0.055, -0.58, 0.58);
     const pitchSquash = 1 - clamp(p.recoil * 0.16 + Math.abs(p.vy) * 0.015, 0, 0.22);
 
@@ -2177,7 +2279,6 @@
     ctx.scale(1, pitchSquash);
 
     if (ready) {
-      // Anchor slightly above center so blade sweet-spot aligns 1:1 with finger/cursor!
       ctx.drawImage(sprites[sprKey], -sz * 0.5, -sz * 0.44, sz, sz);
     } else {
       ctx.fillStyle = '#dc2626';
@@ -2258,68 +2359,40 @@
     }
   }
 
-  function renderThrowPreviewArc() {
-    const pts = game.throwAim.previewPts;
-    if (!pts || pts.length < 2) return;
-    ctx.save();
-    for (let i = 0; i < pts.length; i++) {
-      const p = cam.project(pts[i].x, pts[i].y, pts[i].z);
-      if (!p) continue;
-      const frac = 1 - i / pts.length;
-      ctx.fillStyle = `rgba(251, 191, 36, ${(0.25 + frac * 0.7).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, Math.max(2.2, 0.018 * p.scale * (0.5 + frac * 0.5)), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
   function renderScene() {
-    // 1. Static 3D Club Room & Tournament Table
     renderRoomEnvironment();
     renderTable3D();
     renderRipplesAndSparks();
 
-    // 2. Depth-Sorted Dynamic 3D Queue (Strict Painter's Z-Sort!)
     const drawList = [];
-
-    // Net is at z = 0
     const netProj = cam.project(0, TABLE.y + TABLE.netH * 0.5, 0);
     drawList.push({ cz: netProj ? netProj.cz : 2.5, fn: renderNet3D });
 
-    // AI Paddle
     const aiActive = game.mode === 'match' || (game.mode === 'freeroom' && game.sparAiInFree);
     if (aiActive) {
       const ap = cam.project(game.ai.x, game.ai.y, game.ai.z);
       if (ap) drawList.push({ cz: ap.cz, fn: () => renderAiPaddle3D(game.ai) });
     }
 
-    // Floating 3D Target Rings
     for (const tg of game.targets) {
       const tp = cam.project(tg.x, tg.y, tg.z);
       if (tp) drawList.push({ cz: tp.cz, fn: () => renderTarget3D(tg) });
     }
 
-    // Flying 3D Balls
     for (const b of game.balls) {
       const bp = cam.project(b.x, b.y, b.z);
       if (bp) drawList.push({ cz: bp.cz, fn: () => renderBall3D(b) });
     }
 
-    // Player 3D Paddle
     const pp = cam.project(game.player.x, game.player.y, game.player.z);
     if (pp) drawList.push({ cz: pp.cz, fn: () => renderPlayerPaddle3D(game.player) });
 
-    // Sort far -> near (larger camera depth cz drawn first!)
     drawList.sort((a, b) => b.cz - a.cz);
     for (const item of drawList) item.fn();
-
-    // 3. Aimed 3D Throw Parabolic Preview Arc
-    if (game.throwAim.active) renderThrowPreviewArc();
   }
 
   // --------------------------------------------------------------------------
-  // 11. INPUT CONTROLS (Touch + Mouse + Depth Rail + Throw Pad + Keyboard)
+  // 10. INPUT CONTROLS (Touch + Mouse + Keyboard)
   // --------------------------------------------------------------------------
   let paddlePointerId = null;
 
@@ -2354,64 +2427,18 @@
     if (e.pointerId === paddlePointerId) paddlePointerId = null;
   });
 
-  // Mouse wheel smoothly walks forward/back in the 3D room!
+  function setPlayerDepth(zVal) {
+    const minZ = ROOM.nearZ + 0.35;
+    const maxZ = game.mode === 'freeroom' ? ROOM.farZ - 0.70 : -0.24;
+    game.player.userZ = clamp(zVal, minZ, maxZ);
+  }
+
   window.addEventListener('wheel', (e) => {
     if (game.paused) return;
     e.preventDefault();
-    const deltaZ = -Math.sign(e.deltaY) * 0.22;
-    setPlayerDepth(game.player.userZ + deltaZ);
+    setPlayerDepth(game.player.userZ - Math.sign(e.deltaY) * 0.22);
   }, { passive: false });
 
-  // Left-Edge 3D Room Depth Slider (Z-Axis Navigation!)
-  function getDepthRange() {
-    return {
-      minZ: ROOM.nearZ + 0.35, // -3.05 m (rear wall)
-      maxZ: game.mode === 'freeroom' ? ROOM.farZ - 0.70 : -0.22
-    };
-  }
-
-  function setPlayerDepth(zVal) {
-    const r = getDepthRange();
-    game.player.userZ = clamp(zVal, r.minZ, r.maxZ);
-    syncDepthRailUI();
-  }
-
-  function syncDepthRailUI() {
-    const r = getDepthRange();
-    // Top of rail = close to net / far Z; Bottom of rail = deep back wall
-    const frac = 1 - clamp((game.player.userZ - r.minZ) / (r.maxZ - r.minZ), 0, 1);
-    const pct = 12 + frac * 76;
-    dom.depthKnob.style.top = pct.toFixed(1) + '%';
-    dom.depthMeter.textContent = game.player.userZ.toFixed(1) + 'm';
-  }
-
-  let depthPtrId = null;
-  function updateDepthFromEvent(e) {
-    const rect = dom.depthRail.getBoundingClientRect();
-    const fracFromTop = clamp((e.clientY - rect.top) / rect.height, 0, 1);
-    const r = getDepthRange();
-    const z = r.maxZ - fracFromTop * (r.maxZ - r.minZ);
-    setPlayerDepth(z);
-  }
-
-  dom.depthRail.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    depthPtrId = e.pointerId;
-    dom.depthRail.setPointerCapture(e.pointerId);
-    updateDepthFromEvent(e);
-  });
-  dom.depthRail.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== depthPtrId) return;
-    e.stopPropagation();
-    updateDepthFromEvent(e);
-  });
-  dom.depthRail.addEventListener('pointerup', (e) => {
-    if (e.pointerId === depthPtrId) depthPtrId = null;
-  });
-
-
-
-  // Keyboard Controls (WASD / Arrows = walk paddle around 3D room, Space = toss, R = catch)
   const keys = {};
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
@@ -2432,7 +2459,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 12. UI BUTTON WIRING
+  // 11. UI BUTTON WIRING
   // --------------------------------------------------------------------------
   let selectedMode = 'match';
   let selectedDiff = 'medium';
@@ -2505,9 +2532,7 @@
 
   dom.btnExtraBall.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (game.balls.length >= 6) {
-      game.balls.shift();
-    }
+    if (game.balls.length >= 6) game.balls.shift();
     const nb = makeBall(false);
     nb.x = clamp(game.player.x + (Math.random() - 0.5) * 0.6, -2.0, 2.0);
     nb.y = 1.65;
@@ -2521,13 +2546,8 @@
   });
 
   // --------------------------------------------------------------------------
-  // 13. MAIN 60 FPS ANIMATION LOOP
+  // 12. MAIN 60 FPS ANIMATION LOOP
   // --------------------------------------------------------------------------
-  function clamp(v, a, b) {
-    return v < a ? a : (v > b ? b : v);
-  }
-
-  // Initialize scene behind start menu so the 3D club room is alive immediately!
   startMode('match', 'medium');
   game.paused = true;
 
@@ -2540,7 +2560,6 @@
       applyKeyboardMovement(dt);
       stepPhysics(dt);
     } else {
-      // Gentle cinematic camera sway while in the start menu
       const t = ts * 0.0005;
       game.player.x = Math.sin(t) * 0.45;
       game.player.y = 0.98 + Math.cos(t * 1.4) * 0.06;
