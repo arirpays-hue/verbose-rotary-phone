@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-OmniBeat Multi-Catalog & External Feed Importer (v1.0)
-Merges external HTML5 partner feeds (GamePix / GameDistribution) and/or secondary
-OmniBeat catalog.json sources into your main catalog.json without overwriting
-your custom games!
+OmniBeat Multi-Catalog & Popular External Feeds Importer (v2.0)
+Built-in presets for the top public HTML5 game catalogs:
+  - gamemonetize     (GameMonetize HTML5 mobile feed)
+  - htmlgames        (HTMLGames puzzle / card / arcade JSON catalog)
+  - gamepix          (GamePix v2 JSON feed)
+  - gamedistribution (GameDistribution v2 mobile JSON feed)
+  - all              (Pulls & merges from all 4 popular sources!)
 
-Usage examples:
-  python3 sync_external_catalog.py --catalog catalog.json --feed "https://feeds.gamepix.com/v2/json?sid=1&pagination=24&page=1" --limit 20
-  python3 sync_external_catalog.py --catalog catalog.json --feed "https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=1&rewarded=all&amount=24&page=1&format=json" --limit 20
-  python3 sync_external_catalog.py --catalog catalog.json --feed "https://other-site.example/catalog.json" --replace-external
+Also supports any custom --feed <URL or JSON file> (including secondary OmniBeat catalog.json).
+Never overwrites your own custom games in catalog.json!
 """
 
 import argparse
@@ -19,22 +20,29 @@ import time
 import urllib.request
 from urllib.parse import urljoin
 
+POPULAR_PRESETS = {
+    "gamemonetize": "https://gamemonetize.com/feed.php?format=0&num=40&type=html5&page=1",
+    "htmlgames": "https://www.htmlgames.com/rss/games.php?json",
+    "gamepix": "https://feeds.gamepix.com/v2/json?sid=1&pagination=40&page=1",
+    "gamedistribution": "https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=1&rewarded=all&amount=40&page=1&format=json",
+}
+
 
 def map_category_he(raw: str) -> str:
     c = (raw or "").strip().lower()
     if not c:
         return "ארקייד"
-    if any(k in c for k in ("sport", "soccer", "football", "basketball", "tennis", "billiard", "bowling", "golf", "hockey")):
+    if any(k in c for k in ("sport", "soccer", "football", "basketball", "tennis", "billiard", "bowling", "golf", "hockey", "pool")):
         return "ספורט"
-    if any(k in c for k in ("rac", "car", "driv", "bike", "moto", "drift")):
+    if any(k in c for k in ("rac", "car", "driv", "bike", "moto", "drift", "truck")):
         return "מירוץ"
-    if any(k in c for k in ("puzzl", "brain", "logic", "sudoku", "maze", "match", "memory", "word", "math")):
+    if any(k in c for k in ("puzzl", "brain", "logic", "sudoku", "maze", "match", "memory", "word", "math", "mahjong", "solitaire", "bubble", "hidden")):
         return "חשיבה"
-    if any(k in c for k in ("board", "chess", "card", "table", "checkers", "reversi", "mahjong")):
+    if any(k in c for k in ("board", "chess", "card", "table", "checkers", "reversi", "domino", "backgammon")):
         return "לוח 3D"
-    if any(k in c for k in ("action", "shoot", "fight", "combat", "arcade", "stickman")):
+    if any(k in c for k in ("action", "shoot", "fight", "combat", "arcade", "stickman", "zombie", "tower")):
         return "אקשן"
-    if any(k in c for k in ("adventure", "platform", "run", "jump", "rpg")):
+    if any(k in c for k in ("adventure", "platform", "run", "jump", "rpg", "escape")):
         return "הרפתקאות"
     return raw.strip()[:18]
 
@@ -57,11 +65,11 @@ def fetch_json_source(src: str):
         req = urllib.request.Request(
             src,
             headers={
-                "User-Agent": "OmniBeatCatalogSync/1.0",
+                "User-Agent": "Mozilla/5.0 (compatible; OmniBeatCatalogSync/2.0)",
                 "Accept": "application/json, text/plain, */*",
             },
         )
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=22) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
         return json.loads(raw)
     with open(src, "r", encoding="utf-8") as f:
@@ -126,12 +134,7 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
             raw_id = str(it.get("namespace") or it.get("id") or title)
             gid = slug_id("gpx", raw_id, i)
             orient_raw = str(it.get("orientation") or "all").lower()
-            if "land" in orient_raw:
-                orient = "landscape"
-            elif "port" in orient_raw:
-                orient = "portrait"
-            else:
-                orient = "auto"
+            orient = "landscape" if "land" in orient_raw else ("portrait" if "port" in orient_raw else "auto")
             desc = clean_desc(str(it.get("description") or ""))
             cover = str(it.get("banner_image") or it.get("image") or "").strip()
             out.append({
@@ -152,7 +155,7 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
             })
         return out
 
-    # 3. GameDistribution JSON Feed -> [ { Title, Description, Url, Asset, Category, Width, Height, Md5, MobileReady } ]
+    # 3. Array Feeds: GameMonetize, HTMLGames, GameDistribution
     if isinstance(data, list):
         for i, it in enumerate(data):
             if len(out) >= limit:
@@ -161,20 +164,38 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
                 continue
             if mobile_only and str(it.get("MobileReady", "true")).lower() in ("false", "0", "no"):
                 continue
-            play_url = str(it.get("Url") or it.get("url") or "").strip()
+            play_url = str(it.get("Url") or it.get("url") or it.get("embed") or "").strip()
             if not play_url.startswith(("http://", "https://")):
                 continue
-            title = str(it.get("Title") or it.get("title") or f"Game #{i + 1}").strip()
+            title = str(it.get("Title") or it.get("title") or it.get("name") or f"Game #{i + 1}").strip()
+
+            if "Md5" in it or "Asset" in it:
+                prefix = "gd"
+            elif "thumb2" in it or "name" in it:
+                prefix = "hg"
+            else:
+                prefix = "gm"
+
             raw_id = str(it.get("Md5") or it.get("id") or title)
-            gid = slug_id("gd", raw_id, i)
+            gid = slug_id(prefix, raw_id, i)
+
             assets = it.get("Asset")
-            cover = str(it.get("coverUrl") or it.get("Thumb") or "").strip()
+            cover = str(
+                it.get("coverUrl")
+                or it.get("thumb2")
+                or it.get("thumb3")
+                or it.get("thumb")
+                or it.get("Thumb")
+                or it.get("image")
+                or ""
+            ).strip()
             if not cover and isinstance(assets, list) and assets:
                 cover = str(assets[0]).strip()
+
             cats = it.get("Category")
-            cat_raw = cats[0] if isinstance(cats, list) and cats else str(it.get("category") or "")
-            w = int(it.get("Width") or 0)
-            h = int(it.get("Height") or 0)
+            cat_raw = cats[0] if isinstance(cats, list) and cats else str(it.get("category") or it.get("Category") or "")
+            w = int(it.get("Width") or it.get("width") or 0)
+            h = int(it.get("Height") or it.get("height") or 0)
             orient = "landscape" if (w > h and w > 0) else ("portrait" if (h > w and h > 0) else "auto")
             desc = clean_desc(str(it.get("Description") or it.get("description") or ""))
             out.append({
@@ -199,16 +220,30 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Merge external HTML5 game feeds into OmniBeat catalog.json")
+    ap = argparse.ArgumentParser(description="Merge popular HTML5 game catalogs into OmniBeat catalog.json")
     ap.add_argument("--catalog", default="catalog.json", help="Path to main catalog.json")
-    ap.add_argument("--feed", action="append", default=[], help="External feed URL or local JSON file (repeatable)")
-    ap.add_argument("--limit", type=int, default=20, help="Max games to import per feed (default: 20)")
-    ap.add_argument("--replace-external", action="store_true", help="Replace previously imported externalFeed entries while keeping all local games")
+    ap.add_argument("--preset", default="", help="Popular source preset: all | gamemonetize | htmlgames | gamepix | gamedistribution")
+    ap.add_argument("--feed", action="append", default=[], help="Custom external feed URL or local JSON file (repeatable)")
+    ap.add_argument("--limit", type=int, default=15, help="Max games to import per source (default: 15)")
+    ap.add_argument("--replace-external", action="store_true", help="Replace previously imported external games while keeping all your own games")
     ap.add_argument("--allow-desktop", action="store_true", help="Include desktop-only games too")
     args = ap.parse_args()
 
-    if not args.feed:
-        raise SystemExit("Error: pass at least one --feed <URL or JSON file>")
+    sources = []
+    p = (args.preset or "").strip().lower()
+    if p in ("all", "all_popular"):
+        sources.extend(POPULAR_PRESETS.items())
+    elif p in POPULAR_PRESETS:
+        sources.append((p, POPULAR_PRESETS[p]))
+    elif p and p != "custom":
+        raise SystemExit(f"Unknown --preset '{p}'. Use: all, gamemonetize, htmlgames, gamepix, gamedistribution")
+
+    for u in args.feed:
+        if u and u.strip():
+            sources.append(("custom", u.strip()))
+
+    if not sources:
+        raise SystemExit("Error: pass --preset all (or gamemonetize/htmlgames/gamepix/gamedistribution) or --feed <URL>")
 
     if os.path.exists(args.catalog):
         with open(args.catalog, "r", encoding="utf-8") as f:
@@ -221,17 +256,23 @@ def main():
         existing = [g for g in existing if not g.get("externalFeed")]
 
     seen_ids = {g.get("id") for g in existing if g.get("id")}
-    added_count = 0
+    total_added = 0
 
-    for feed_src in args.feed:
-        data = fetch_json_source(feed_src)
-        converted = convert_feed_to_games(data, feed_src, limit=args.limit, mobile_only=not args.allow_desktop)
-        for g in converted:
-            if g["id"] in seen_ids:
-                continue
-            seen_ids.add(g["id"])
-            existing.append(g)
-            added_count += 1
+    for label, feed_src in sources:
+        try:
+            data = fetch_json_source(feed_src)
+            converted = convert_feed_to_games(data, feed_src, limit=args.limit, mobile_only=not args.allow_desktop)
+            src_added = 0
+            for g in converted:
+                if g["id"] in seen_ids:
+                    continue
+                seen_ids.add(g["id"])
+                existing.append(g)
+                src_added += 1
+                total_added += 1
+            print(f"  [{label}] imported {src_added} games")
+        except Exception as e:
+            print(f"  [{label}] skipped (fetch error: {e})")
 
     catalog["games"] = existing
     catalog["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -240,7 +281,7 @@ def main():
         json.dump(catalog, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
-    print(f"OK: Added {added_count} external games. Total in {args.catalog}: {len(existing)} games.")
+    print(f"OK: Added {total_added} external games. Total in {args.catalog}: {len(existing)} games.")
 
 
 if __name__ == "__main__":
