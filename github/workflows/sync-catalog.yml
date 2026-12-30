@@ -1,0 +1,50 @@
+name: Sync External Games Catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      feed_url:
+        description: 'External Feed URL (GamePix / GameDistribution / Secondary catalog.json)'
+        required: true
+        type: string
+      limit:
+        description: 'Max games to import'
+        required: false
+        default: '20'
+        type: string
+      replace_external:
+        description: 'Replace previously imported external games (keeps all your own games)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Merge external feed into catalog.json
+        env:
+          FEED_URL: ${{ github.event.inputs.feed_url }}
+          LIMIT: ${{ github.event.inputs.limit }}
+          REPLACE_FLAG: ${{ github.event.inputs.replace_external == 'true' && '--replace-external' || '' }}
+        run: |
+          python3 sync_external_catalog.py --catalog catalog.json --feed "$FEED_URL" --limit "$LIMIT" $REPLACE_FLAG
+
+      - name: Commit updated catalog.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add catalog.json
+          git diff --cached --quiet || git commit -m "Sync external games catalog"
+          git push
