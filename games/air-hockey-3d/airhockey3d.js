@@ -142,8 +142,10 @@
     ['puck_fire', 'sprites/puck_fire_3d.png'],
     ['rink', 'sprites/rink_surface.png']
   ];
+  let staticDirty = true;
   for (const [k, src] of SPRITE_LIST) {
     const im = new Image();
+    if (k === 'rink') im.onload = () => { staticDirty = true; };
     im.src = src;
     SPRITES[k] = im;
   }
@@ -767,8 +769,10 @@
     setTimeout(() => el.classList.remove('show'), 1400);
   }
 
-  function addSparks(x, y, color, count = 12, speedMul = 1.0) {
-    for (let i = 0; i < count; i++) {
+  function addSparks(x, y, color, count = 10, speedMul = 1.0) {
+    const cap = Math.min(count, 16);
+    for (let i = 0; i < cap; i++) {
+      if (state.sparks.length >= 36) state.sparks.shift();
       const a = Math.random() * Math.PI * 2;
       const spd = (0.7 + Math.random() * 2.2) * speedMul;
       state.sparks.push({
@@ -778,35 +782,53 @@
         vz: 0.4 + Math.random() * 1.1,
         color,
         age: 0,
-        maxAge: 0.34 + Math.random() * 0.16
+        maxAge: 0.30 + Math.random() * 0.14
       });
     }
   }
 
   function addRipple(x, y, color, maxRad = 0.32) {
-    state.ripples.push({ x, y, color, maxRad, age: 0, maxAge: 0.36 });
+    if (state.ripples.length >= 6) state.ripples.shift();
+    state.ripples.push({ x, y, color, maxRad, age: 0, maxAge: 0.34 });
   }
 
   // --------------------------------------------------------------------------
   // 7. 3D PERSPECTIVE ARENA PROJECTION & EXACT INVERSE PICKING
   // --------------------------------------------------------------------------
   let CW = 360, CH = 480, DPR = 1;
+  let cachedCanvasRect = { left: 0, top: 0 };
+  const staticCanvas = document.createElement('canvas');
+  const sctx = staticCanvas.getContext('2d');
   const geom = {
     cx: 180, topY: 16, botY: 464,
     topHalfW: 118, botHalfW: 162,
     padU: 0.062, padV: 0.042
   };
 
+  function refreshCanvasRect() {
+    const r = canvas.getBoundingClientRect();
+    cachedCanvasRect.left = r.left;
+    cachedCanvasRect.top = r.top;
+  }
+
   function resizeCanvas() {
     const rect = dom.arenaStage.getBoundingClientRect();
     CW = Math.max(240, rect.width);
     CH = Math.max(280, rect.height);
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(CW * DPR);
-    canvas.height = Math.round(CH * DPR);
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    const pw = Math.round(CW * DPR);
+    const ph = Math.round(CH * DPR);
+    canvas.width = pw;
+    canvas.height = ph;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    staticCanvas.width = pw;
+    staticCanvas.height = ph;
+    sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    staticDirty = true;
+    refreshCanvasRect();
   }
   window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('scroll', refreshCanvasRect, { passive: true });
   resizeCanvas();
 
   function updateArenaGeometry() {
@@ -908,7 +930,7 @@
     if (scorer === 'p1') {
       state.p1Score++;
       state.goalFlashTop = 1.0;
-      state.shake = 0.85;
+      state.shake = 0.32;
       addSparks(state.puck.x, -ARENA.halfH + 0.05, '#f8de9d', 26, 1.3);
       addSparks(state.puck.x, -ARENA.halfH + 0.05, '#f87171', 16, 1.1);
       flashDelta(dom.botDelta, 'GOAL!');
@@ -918,7 +940,7 @@
     } else {
       state.p2Score++;
       state.goalFlashBot = 1.0;
-      state.shake = 0.72;
+      state.shake = 0.28;
       addSparks(state.puck.x, ARENA.halfH - 0.05, '#38bdf8', 24, 1.2);
       flashDelta(dom.topDelta, 'GOAL!');
       state.eventLog.push({ num: state.eventLog.length + 1, scorer: 'p2', text: state.mode === 'pvp' ? 'גול שחקן 2' : 'גול יריב' });
@@ -1188,7 +1210,7 @@
                 const isSmash = finalSpd > 3.9 * speedMult;
                 if (isP1 && isSmash) state.p1Smashes++;
                 m.recoil = 1.0;
-                if (isSmash) state.shake = Math.min(0.65, finalSpd * 0.11);
+                if (isSmash) state.shake = Math.min(0.18, finalSpd * 0.03);
 
                 const hitInt = clamp(finalSpd / (4.6 * speedMult), 0.2, 1.0);
                 sound.playMalletHit(hitInt, clamp(pk.x / ARENA.halfW, -0.85, 0.85), isSmash);
@@ -1341,6 +1363,49 @@
     dom.statTopKmh.textContent = state.stats.topKmh;
   }
 
+  const hudCache = {
+    kmhText: '',
+    aiStatus: '',
+    evalPct: -1,
+    evalText: '',
+    logLen: -1,
+    logTarget: -1
+  };
+
+  function syncHudLight() {
+    const isPvp = state.mode === 'pvp';
+    const kmhStr = Math.round(state.lastKmh) + ' קמ"ש';
+    if (kmhStr !== hudCache.kmhText) {
+      hudCache.kmhText = kmhStr;
+      dom.speedBadge.textContent = kmhStr;
+    }
+
+    const aiTxt = state.paused
+      ? 'מושהה'
+      : (isPvp ? 'שחקן 2: גרור בחצי העליון' : getActiveAI().statusText);
+    if (aiTxt !== hudCache.aiStatus) {
+      hudCache.aiStatus = aiTxt;
+      dom.topPlayerStatus.textContent = aiTxt;
+    }
+
+    const scoreDiff = state.p1Score - state.p2Score;
+    const puckPressure = clamp(-state.puck.y / ARENA.halfH, -1, 1) * 0.45;
+    const advVal = scoreDiff * 0.85 + puckPressure;
+    const p1Prob = Math.round((1 / (1 + Math.exp(-advVal))) * 100);
+    const clampedPct = clamp(p1Prob, 8, 92);
+    if (Math.abs(clampedPct - hudCache.evalPct) >= 2) {
+      hudCache.evalPct = clampedPct;
+      dom.evalP1Fill.style.width = clampedPct + '%';
+    }
+    const evalTxt = Math.abs(p1Prob - 50) <= 4
+      ? 'שוויון 50%'
+      : (p1Prob > 50 ? `אתה ${p1Prob}%` : `${isPvp ? 'שחקן 2' : 'AI'} ${100 - p1Prob}%`);
+    if (evalTxt !== hudCache.evalText) {
+      hudCache.evalText = evalTxt;
+      dom.evalLabel.textContent = evalTxt;
+    }
+  }
+
   function syncUI() {
     const ai = getActiveAI();
     const isPvp = state.mode === 'pvp';
@@ -1359,40 +1424,24 @@
     dom.botPlayerCard.classList.toggle('active-lead', state.p1Score >= state.p2Score);
     dom.topPlayerCard.classList.toggle('active-lead', state.p2Score > state.p1Score);
 
-    dom.speedBadge.textContent = Math.round(state.lastKmh) + ' קמ"ש';
     dom.botPlayerStatus.textContent = state.paused
       ? 'המשחק מושהה'
       : (isPvp ? 'שחקן 1: גרור בחצי התחתון' : 'גרור את הידית בחצי שלך לחבטה');
-    dom.topPlayerStatus.textContent = state.paused
-      ? 'מושהה'
-      : (isPvp ? 'שחקן 2: גרור בחצי העליון' : ai.statusText);
 
-    // Live Momentum / Advantage Bar
-    const scoreDiff = state.p1Score - state.p2Score;
-    const puckPressure = clamp(-state.puck.y / ARENA.halfH, -1, 1) * 0.45;
-    const advVal = scoreDiff * 0.85 + puckPressure;
-    const p1Prob = Math.round((1 / (1 + Math.exp(-advVal))) * 100);
-    const clampedPct = clamp(p1Prob, 8, 92);
-    dom.evalP1Fill.style.width = clampedPct + '%';
-    if (Math.abs(p1Prob - 50) <= 4) {
-      dom.evalLabel.textContent = 'שוויון 50%';
-    } else if (p1Prob > 50) {
-      dom.evalLabel.textContent = `אתה ${p1Prob}%`;
-    } else {
-      dom.evalLabel.textContent = `${isPvp ? 'שחקן 2' : 'AI'} ${100 - p1Prob}%`;
-    }
-
-    // Event Ribbon
-    if (state.eventLog.length === 0) {
-      dom.historyRibbon.innerHTML = `<span class="hist-chip">הפנים לקרח • ראשון ל-${state.targetGoals} מנצח</span>`;
-    } else {
-      const recent = state.eventLog.slice(-10);
-      dom.historyRibbon.innerHTML = recent.map((ev, i) => {
-        const cls = i === recent.length - 1 ? 'hist-chip latest' : 'hist-chip';
-        const dot = ev.scorer === 'p1' ? 'p1' : 'p2';
-        return `<span class="${cls}"><i class="hist-dot ${dot}"></i>${ev.num}. ${ev.text}</span>`;
-      }).join('');
-      dom.historyRibbon.scrollLeft = -9999;
+    if (hudCache.logLen !== state.eventLog.length || hudCache.logTarget !== state.targetGoals) {
+      hudCache.logLen = state.eventLog.length;
+      hudCache.logTarget = state.targetGoals;
+      if (state.eventLog.length === 0) {
+        dom.historyRibbon.innerHTML = `<span class="hist-chip">הפנים לקרח • ראשון ל-${state.targetGoals} מנצח</span>`;
+      } else {
+        const recent = state.eventLog.slice(-10);
+        dom.historyRibbon.innerHTML = recent.map((ev, i) => {
+          const cls = i === recent.length - 1 ? 'hist-chip latest' : 'hist-chip';
+          const dot = ev.scorer === 'p1' ? 'p1' : 'p2';
+          return `<span class="${cls}"><i class="hist-dot ${dot}"></i>${ev.num}. ${ev.text}</span>`;
+        }).join('');
+        dom.historyRibbon.scrollLeft = -9999;
+      }
     }
 
     dom.pauseIco.textContent = state.paused ? '▶️' : '⏸️';
@@ -1401,65 +1450,60 @@
     dom.turboLbl.textContent = state.turbo ? 'טורבו ⚡' : 'רגיל';
     dom.btnTurbo.classList.toggle('active', state.turbo);
     dom.targetLbl.textContent = `עד ${state.targetGoals}`;
+
+    syncHudLight();
   }
 
   // --------------------------------------------------------------------------
-  // 11. 3D ARENA RENDER LOOP (60 FPS — PERSPECTIVE RINK + RAYMARCHED SPRITES)
+  // 11. ULTRA-SMOOTH 60/120 FPS ARENA RENDERER (OFFSCREEN STATIC LAYER CACHE)
   // --------------------------------------------------------------------------
-  function drawPoly(pts, fill, stroke = null, lw = 1) {
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-    ctx.closePath();
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  function drawPolyOn(c, pts, fill, stroke = null, lw = 1) {
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+    c.closePath();
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
   }
 
-  function renderArena(dt) {
-    const target3d = state.view3d ? 1.0 : 0.0;
-    state.view3dFactor += (target3d - state.view3dFactor) * (1 - Math.exp(-dt * 9.5));
+  function rebuildStaticArena() {
+    staticDirty = false;
     updateArenaGeometry();
-
-    ctx.clearRect(0, 0, CW, CH);
-    ctx.save();
-
-    if (state.shake > 0.01) {
-      const mag = state.shake * 7.5;
-      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
-    }
+    const c = sctx;
+    c.clearRect(0, 0, CW, CH);
 
     const th = THEMES[state.theme] || THEMES.royal;
     const f3d = state.view3dFactor;
 
-    // 1. Overhead Arena Spotlight Glow
+    // 1. Overhead Arena Spotlight Glow (baked once!)
     const radGlow = Math.max(CW, CH) * 0.56;
-    const bgGlow = ctx.createRadialGradient(geom.cx, (geom.topY + geom.botY) * 0.48, 20, geom.cx, (geom.topY + geom.botY) * 0.5, radGlow);
+    const bgGlow = c.createRadialGradient(geom.cx, (geom.topY + geom.botY) * 0.48, 20, geom.cx, (geom.topY + geom.botY) * 0.5, radGlow);
     bgGlow.addColorStop(0, th.glowTint);
     bgGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = bgGlow;
-    ctx.fillRect(0, 0, CW, CH);
+    c.fillStyle = bgGlow;
+    c.fillRect(0, 0, CW, CH);
 
     const oTL = projectOuter(0, 0), oTR = projectOuter(1, 0), oBR = projectOuter(1, 1), oBL = projectOuter(0, 1);
     const skirtH = 12 + 16 * f3d;
 
-    // 2. Soft Tabletop Drop Shadow
-    ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
-    ctx.filter = 'blur(12px)';
-    drawPoly([
-      { x: oTL.x - 4, y: oTL.y + 12 },
-      { x: oTR.x + 4, y: oTR.y + 12 },
-      { x: oBR.x + 8, y: oBR.y + skirtH + 12 },
-      { x: oBL.x - 8, y: oBL.y + skirtH + 12 }
-    ], 'rgba(0,0,0,0.56)');
-    ctx.restore();
+    // 2. Soft Layered Tabletop Drop Shadow (zero blur pass!)
+    for (let layer = 0; layer < 3; layer++) {
+      const pad = 4 + layer * 6;
+      const dy = 10 + layer * 3;
+      drawPolyOn(c, [
+        { x: oTL.x - pad, y: oTL.y + dy },
+        { x: oTR.x + pad, y: oTR.y + dy },
+        { x: oBR.x + pad + 4, y: oBR.y + skirtH + dy },
+        { x: oBL.x - pad - 4, y: oBL.y + skirtH + dy }
+      ], layer === 0 ? 'rgba(0,0,0,0.34)' : (layer === 1 ? 'rgba(0,0,0,0.20)' : 'rgba(0,0,0,0.10)'));
+    }
 
     // 3. 3D Solid Arena Front Skirt Thickness
     if (skirtH > 2) {
-      const skGrad = ctx.createLinearGradient(0, oBL.y, 0, oBL.y + skirtH);
+      const skGrad = c.createLinearGradient(0, oBL.y, 0, oBL.y + skirtH);
       skGrad.addColorStop(0, th.frameDark);
       skGrad.addColorStop(1, th.frameSkirt);
-      drawPoly([
+      drawPolyOn(c, [
         oBL, oBR,
         { x: oBR.x - 5 * f3d, y: oBR.y + skirtH },
         { x: oBL.x + 5 * f3d, y: oBL.y + skirtH }
@@ -1467,48 +1511,50 @@
     }
 
     // 4. Outer Beveled Metallic Rail Frame
-    const frGrad = ctx.createLinearGradient(0, oTL.y, 0, oBL.y);
+    const frGrad = c.createLinearGradient(0, oTL.y, 0, oBL.y);
     frGrad.addColorStop(0, th.frameTop);
     frGrad.addColorStop(0.55, th.frameDark);
     frGrad.addColorStop(1, th.frameTop);
-    drawPoly([oTL, oTR, oBR, oBL], frGrad, th.lineStrong, 2.2);
+    drawPolyOn(c, [oTL, oTR, oBR, oBL], frGrad, th.lineStrong, 2.2);
 
     // 5. Inner Playing Ice / Acrylic Rink
     const rTL = projectArena(-ARENA.halfW, -ARENA.halfH);
     const rTR = projectArena(ARENA.halfW, -ARENA.halfH);
     const rBR = projectArena(ARENA.halfW, ARENA.halfH);
     const rBL = projectArena(-ARENA.halfW, ARENA.halfH);
-    const rinkGrad = ctx.createLinearGradient(0, rTL.y, 0, rBL.y);
+    const rinkGrad = c.createLinearGradient(0, rTL.y, 0, rBL.y);
     rinkGrad.addColorStop(0, th.rinkTop);
     rinkGrad.addColorStop(1, th.rinkBot);
-    drawPoly([rTL, rTR, rBR, rBL], rinkGrad, th.lineCol, 1.8);
+    drawPolyOn(c, [rTL, rTR, rBR, rBL], rinkGrad, th.lineCol, 1.8);
 
-    // Subtle clipped acrylic/ice micro-texture
+    // Subtle clipped acrylic/ice micro-texture (baked once!)
     if (spriteReady('rink')) {
-      ctx.save();
-      drawPoly([rTL, rTR, rBR, rBL], null);
-      ctx.clip();
-      ctx.globalAlpha = th.texAlpha;
-      ctx.drawImage(SPRITES.rink, rBL.x, rTL.y, rBR.x - rBL.x, rBL.y - rTL.y);
-      ctx.restore();
+      c.save();
+      drawPolyOn(c, [rTL, rTR, rBR, rBL], null);
+      c.clip();
+      c.globalAlpha = th.texAlpha;
+      c.drawImage(SPRITES.rink, rBL.x, rTL.y, rBR.x - rBL.x, rBL.y - rTL.y);
+      c.restore();
     }
 
-    // 6. Air-Jet Micro-Perforations Grid across the table!
-    ctx.fillStyle = th.airDot;
+    // 6. Batched Air-Jet Micro-Perforations Grid
+    c.fillStyle = th.airDot;
+    c.beginPath();
     for (let gy = -1.35; gy <= 1.36; gy += 0.30) {
       for (let gx = -0.82; gx <= 0.83; gx += 0.27) {
         const dp = projectArena(gx, gy);
-        ctx.beginPath();
-        ctx.arc(dp.x, dp.y, Math.max(0.9, dp.scale * 0.008), 0, Math.PI * 2);
-        ctx.fill();
+        const r = Math.max(0.9, dp.scale * 0.008);
+        c.moveTo(dp.x + r, dp.y);
+        c.arc(dp.x, dp.y, r, 0, Math.PI * 2);
       }
     }
+    c.fill();
 
-    // 6b. Visual 4 Tournament Rounded Corner Bumper Arcs (matches exact physics cornerR!)
-    ctx.save();
-    ctx.strokeStyle = th.lineStrong;
-    ctx.globalAlpha = 0.42;
-    ctx.lineWidth = 2.0;
+    // 6b. 4 Tournament Rounded Corner Bumper Arcs
+    c.save();
+    c.strokeStyle = th.lineStrong;
+    c.globalAlpha = 0.42;
+    c.lineWidth = 2.0;
     const cr = ARENA.cornerR;
     const cornersSpec = [
       [-ARENA.halfW + cr, -ARENA.halfH + cr, Math.PI, Math.PI * 1.5],
@@ -1517,113 +1563,131 @@
       [-ARENA.halfW + cr,  ARENA.halfH - cr, Math.PI * 0.5, Math.PI]
     ];
     for (const [ccx, ccy, a0, a1] of cornersSpec) {
-      ctx.beginPath();
+      c.beginPath();
       for (let k = 0; k <= 10; k++) {
         const ang = a0 + (a1 - a0) * (k / 10);
         const pt = projectArena(ccx + Math.cos(ang) * cr, ccy + Math.sin(ang) * cr);
-        if (k === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+        if (k === 0) c.moveTo(pt.x, pt.y); else c.lineTo(pt.x, pt.y);
       }
-      ctx.stroke();
+      c.stroke();
     }
-    ctx.restore();
+    c.restore();
 
-    // 7. Tournament Rink Markings (Center Line, Face-Off Circle, Both Goal Creases)
+    // 7. Tournament Rink Markings
     const cL = projectArena(-ARENA.halfW, 0), cR = projectArena(ARENA.halfW, 0);
-    ctx.strokeStyle = th.lineCol;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(cL.x, cL.y); ctx.lineTo(cR.x, cR.y); ctx.stroke();
+    c.strokeStyle = th.lineCol;
+    c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(cL.x, cL.y); c.lineTo(cR.x, cR.y); c.stroke();
 
-    // Center Circle
     const cMid = projectArena(0, 0);
-    ctx.strokeStyle = th.lineCol;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.ellipse(cMid.x, cMid.y, cMid.scale * 0.32, cMid.scale * 0.32 * (0.94 - 0.16 * f3d), 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = th.lineCol;
-    ctx.beginPath();
-    ctx.ellipse(cMid.x, cMid.y, cMid.scale * 0.045, cMid.scale * 0.045 * (0.94 - 0.16 * f3d), 0, 0, Math.PI * 2);
-    ctx.fill();
+    const ellY = 0.94 - 0.16 * f3d;
+    c.beginPath();
+    c.ellipse(cMid.x, cMid.y, cMid.scale * 0.32, cMid.scale * 0.32 * ellY, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.fillStyle = th.lineCol;
+    c.beginPath();
+    c.ellipse(cMid.x, cMid.y, cMid.scale * 0.045, cMid.scale * 0.045 * ellY, 0, 0, Math.PI * 2);
+    c.fill();
 
-    // Top & Bottom Goal Crease Semi-Circles
     const gTopMid = projectArena(0, -ARENA.halfH);
-    ctx.strokeStyle = th.goalTop;
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.ellipse(gTopMid.x, gTopMid.y, gTopMid.scale * ARENA.goalHalfW * 1.15, gTopMid.scale * ARENA.goalHalfW * 0.92 * (0.94 - 0.16 * f3d), 0, 0, Math.PI);
-    ctx.stroke();
+    c.strokeStyle = th.goalTop;
+    c.globalAlpha = 0.45;
+    c.lineWidth = 2.0;
+    c.beginPath();
+    c.ellipse(gTopMid.x, gTopMid.y, gTopMid.scale * ARENA.goalHalfW * 1.15, gTopMid.scale * ARENA.goalHalfW * 0.92 * ellY, 0, 0, Math.PI);
+    c.stroke();
 
     const gBotMid = projectArena(0, ARENA.halfH);
-    ctx.strokeStyle = th.goalBot;
-    ctx.beginPath();
-    ctx.ellipse(gBotMid.x, gBotMid.y, gBotMid.scale * ARENA.goalHalfW * 1.15, gBotMid.scale * ARENA.goalHalfW * 0.92 * (0.94 - 0.16 * f3d), 0, Math.PI, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    c.strokeStyle = th.goalBot;
+    c.beginPath();
+    c.ellipse(gBotMid.x, gBotMid.y, gBotMid.scale * ARENA.goalHalfW * 1.15, gBotMid.scale * ARENA.goalHalfW * 0.92 * ellY, 0, Math.PI, Math.PI * 2);
+    c.stroke();
+    c.globalAlpha = 1;
+  }
 
-    // 8. Recessed Glowing LED Goal Pockets (Top & Bottom)
+  function renderArena(dt) {
+    const target3d = state.view3d ? 1.0 : 0.0;
+    if (Math.abs(target3d - state.view3dFactor) > 0.002) {
+      state.view3dFactor += (target3d - state.view3dFactor) * (1 - Math.exp(-dt * 10.5));
+      if (Math.abs(target3d - state.view3dFactor) <= 0.002) state.view3dFactor = target3d;
+      staticDirty = true;
+    }
+
+    if (staticDirty) {
+      rebuildStaticArena();
+    }
+
+    ctx.clearRect(0, 0, CW, CH);
+
+    const hasShake = state.shake > 0.01;
+    if (hasShake) {
+      ctx.save();
+      const sx = Math.sin(performance.now() * 0.045) * state.shake * 5.0;
+      ctx.translate(sx, 0);
+    }
+
+    // 1. Single GPU Blit of Cached Static Table
+    ctx.drawImage(staticCanvas, 0, 0, CW, CH);
+
+    const th = THEMES[state.theme] || THEMES.royal;
+    const f3d = state.view3dFactor;
+    const ellY = 0.94 - 0.16 * f3d;
+
+    // 2. Zero-Blur Layered LED Goal Slots
     const drawGoalSlot = (yPos, col, flash) => {
       const pL = projectArena(-ARENA.goalHalfW, yPos);
       const pR = projectArena(ARENA.goalHalfW, yPos);
-      ctx.save();
       ctx.lineCap = 'round';
       ctx.strokeStyle = col;
-      ctx.shadowColor = col;
-      ctx.shadowBlur = 10 + flash * 26;
-      ctx.lineWidth = 6 + flash * 4;
-      ctx.beginPath();
-      ctx.moveTo(pL.x, pL.y);
-      ctx.lineTo(pR.x, pR.y);
-      ctx.stroke();
-      // Deep dark pocket slit inside goal mouth
-      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.22 + flash * 0.34;
+      ctx.lineWidth = 14 + flash * 14;
+      ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+      ctx.globalAlpha = 0.92;
+      ctx.lineWidth = 6 + flash * 3;
+      ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = '#05070c';
       ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(pL.x + 2, pL.y);
-      ctx.lineTo(pR.x - 2, pR.y);
-      ctx.stroke();
-      ctx.restore();
+      ctx.beginPath(); ctx.moveTo(pL.x + 2, pL.y); ctx.lineTo(pR.x - 2, pR.y); ctx.stroke();
     };
     drawGoalSlot(-ARENA.halfH, th.goalTop, state.goalFlashTop);
     drawGoalSlot(ARENA.halfH, th.goalBot, state.goalFlashBot);
 
-    // 9. Impact Shockwave Ripples
-    for (const rp of state.ripples) {
+    // 3. Impact Shockwave Ripples
+    for (let i = 0; i < state.ripples.length; i++) {
+      const rp = state.ripples[i];
       const t = rp.age / rp.maxAge;
       const pp = projectArena(rp.x, rp.y);
       const rad = pp.scale * (0.08 + t * rp.maxRad);
-      ctx.save();
       ctx.strokeStyle = rp.color;
-      ctx.globalAlpha = (1 - t) * 0.85;
-      ctx.lineWidth = Math.max(1.2, 3.2 * (1 - t));
+      ctx.globalAlpha = (1 - t) * 0.78;
+      ctx.lineWidth = Math.max(1.2, 3.0 * (1 - t));
       ctx.beginPath();
-      ctx.ellipse(pp.x, pp.y, rad, rad * (0.94 - 0.16 * f3d), 0, 0, Math.PI * 2);
+      ctx.ellipse(pp.x, pp.y, rad, rad * ellY, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
 
-    // 10. Blazing Puck Motion Trail
+    // 4. Blazing Puck Motion Trail
     const pk = state.puck;
     const isBlazing = Math.hypot(pk.vx, pk.vy) > (state.turbo ? 4.3 : 3.5);
     if (pk.trail.length > 1 && state.goalPauseTimer <= 0) {
-      for (let i = 0; i < pk.trail.length; i++) {
+      ctx.fillStyle = isBlazing ? '#fb923c' : '#e5be72';
+      const tLen = pk.trail.length;
+      for (let i = 0; i < tLen; i++) {
         const tp = pk.trail[i];
-        const frac = (i + 1) / pk.trail.length;
+        const frac = (i + 1) / tLen;
         const sp = projectArena(tp.x, tp.y);
         const r = sp.scale * ARENA.puckR * (0.35 + frac * 0.65);
-        ctx.save();
-        ctx.fillStyle = isBlazing
-          ? `rgba(251, 146, 60, ${(frac * 0.36).toFixed(3)})`
-          : `rgba(229, 190, 114, ${(frac * 0.24).toFixed(3)})`;
+        ctx.globalAlpha = frac * (isBlazing ? 0.34 : 0.22);
         ctx.beginPath();
-        ctx.ellipse(sp.x, sp.y, r, r * (0.94 - 0.16 * f3d), 0, 0, Math.PI * 2);
+        ctx.ellipse(sp.x, sp.y, r, r * ellY, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
+      ctx.globalAlpha = 1;
     }
 
-    // 11. Depth-Sorted 3D Sprites (Back Y -> Front Y for Perfect 3D Overlap!)
+    // 5. Depth-Sorted 3D Sprites
     const drawables = [
       { kind: 'm2', y: state.p2.y },
       { kind: 'm1', y: state.p1.y }
@@ -1632,24 +1696,23 @@
       drawables.push({ kind: 'puck', y: pk.y });
     }
     drawables.sort((a, b) => a.y - b.y);
+    const shEllY = 0.94 - 0.12 * f3d;
 
-    for (const item of drawables) {
+    for (let i = 0; i < drawables.length; i++) {
+      const item = drawables[i];
       if (item.kind === 'puck') {
         const pp = projectArena(pk.x, pk.y);
         const sz = pp.scale * ARENA.puckR * 2.52;
-        // Ground shadow
-        ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
         ctx.beginPath();
-        ctx.ellipse(pp.x + 2, pp.y + sz * 0.10, sz * 0.42, sz * 0.32 * (0.94 - 0.12 * f3d), 0, 0, Math.PI * 2);
+        ctx.ellipse(pp.x + 2, pp.y + sz * 0.10, sz * 0.42, sz * 0.32 * shEllY, 0, 0, Math.PI * 2);
         ctx.fill();
         if (isBlazing) {
-          ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.32)';
           ctx.beginPath();
-          ctx.arc(pp.x, pp.y, sz * 0.56, 0, Math.PI * 2);
+          ctx.arc(pp.x, pp.y, sz * 0.54, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.restore();
         const pkKey = isBlazing ? 'puck_fire' : 'puck';
         if (spriteReady(pkKey)) {
           ctx.drawImage(SPRITES[pkKey], pp.x - sz * 0.5, pp.y - sz * 0.52, sz, sz);
@@ -1661,48 +1724,44 @@
         const recoilScale = 1.0 + m.recoil * 0.065;
         const sz = mp.scale * ARENA.malletR * 2.66 * recoilScale;
 
-        // Cast 3D Shadow under Mallet
-        ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
         ctx.beginPath();
-        ctx.ellipse(mp.x + 3, mp.y + sz * 0.11, sz * 0.42, sz * 0.32 * (0.94 - 0.12 * f3d), 0, 0, Math.PI * 2);
+        ctx.ellipse(mp.x + 3, mp.y + sz * 0.11, sz * 0.42, sz * 0.32 * shEllY, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
 
         const mKey = isP1 ? 'mallet_p1' : 'mallet_p2';
         if (spriteReady(mKey)) {
-          // Shift slightly upward so the tall 3D grip knob rises above the base center naturally!
           ctx.drawImage(SPRITES[mKey], mp.x - sz * 0.5, mp.y - sz * 0.56, sz, sz);
         }
       }
     }
 
-    // 12. Metallic & Flame 3D Impact Sparks
-    for (const sp of state.sparks) {
+    // 6. Impact Sparks
+    for (let i = 0; i < state.sparks.length; i++) {
+      const sp = state.sparks[i];
       const pp = projectArena(sp.x, sp.y, sp.z);
       const alpha = 1 - sp.age / sp.maxAge;
-      ctx.save();
       ctx.fillStyle = sp.color;
       ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(pp.x, pp.y, Math.max(1.5, pp.scale * 0.022 * alpha), 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
 
-    ctx.restore();
+    if (hasShake) ctx.restore();
   }
 
   // --------------------------------------------------------------------------
   // 12. MULTI-TOUCH & MOUSE INPUT + UI CONTROLS
   // --------------------------------------------------------------------------
   function getCanvasPos(e) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    return { x: e.clientX - cachedCanvasRect.left, y: e.clientY - cachedCanvasRect.top };
   }
 
   canvas.addEventListener('pointerdown', (e) => {
     sound.unlock();
+    refreshCanvasRect();
     if (state.paused || state.matchOver) return;
     const pt = getCanvasPos(e);
     const ar = screenToArena(pt.x, pt.y);
@@ -1756,6 +1815,7 @@
     sound.unlock();
     const nextIdx = (THEME_KEYS.indexOf(state.theme) + 1) % THEME_KEYS.length;
     state.theme = THEME_KEYS[nextIdx];
+    staticDirty = true;
     syncModalChoices();
     syncUI();
     showToast(`זירה: ${THEMES[state.theme].name}`, 1000);
@@ -1862,6 +1922,7 @@
     state.diff = pendingDiff;
     state.targetGoals = pendingTarget;
     state.theme = pendingTheme;
+    staticDirty = true;
     dom.setupModal.classList.add('hidden');
     startNewMatch();
   });
@@ -1895,9 +1956,9 @@
     stepPhysics(dt);
     renderArena(dt);
     hudAccum += dt;
-    if (hudAccum >= 0.14) {
+    if (hudAccum >= 0.22) {
       hudAccum = 0;
-      syncUI();
+      syncHudLight();
     }
     requestAnimationFrame(loop);
   }

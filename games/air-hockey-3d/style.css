@@ -286,6 +286,7 @@ html, body {
 
 /* 4. 3D Arena Canvas Stage */
 .arena-stage {
+  contain: layout paint;
   flex: 1;
   min-height: 0;
   position: relative;
@@ -421,7 +422,10 @@ html, body {
 
 .modal-backdrop.hidden {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .modal-card {
