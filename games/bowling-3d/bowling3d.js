@@ -1,73 +1,78 @@
 /* ============================================================================
- * OmniBeat Bowling Pro 3D — 3D PBR Sprite Bowling Alley + 10-Pin Multi-Body Physics
- * 4 Dedicated AI Bowler Engines + Official 10-Frame Scoring + Streamed & Offline Audio
+ * OmniBeat Bowling Pro 3D v2.0 — 288 True-3D PBR Sprite Frames (64x3 Balls + 96 Pins)
+ * Dynamic TV Broadcast Follow-Cam + Real Maple Reflections + Pinsetter Sweep Bar
+ * True Rigid-Body 10-Pin Tipping/Wobble & 38ft Oil-Pattern Hook Physics
  * ============================================================================ */
 (() => {
   'use strict';
 
   // --------------------------------------------------------------------------
-  // 1. LANE DIMENSIONS (Meters) & 3 ALLEY THEMES
-  //    Lane width = 1.06m (x ∈ [-0.53, +0.53]), Gutters x ∈ [-0.72, -0.53] & [0.53, 0.72]
-  //    Foul line z = 0.0m, Headpin z = 18.2m, Pin deck z = 18.2m..19.3m
+  // 1. OFFICIAL LANE GEOMETRY & 3 FULL-INTERIOR ALLEY THEMES
   // --------------------------------------------------------------------------
   const LANE = {
-    halfW: 0.53,
-    gutterOuter: 0.72,
-    length: 19.8,
-    headPinZ: 18.0,
-    ballR: 0.112,
-    pinR: 0.064
+    halfW: 0.56,
+    gutterOuter: 0.76,
+    oilEndZ: 9.2,        // Front 60% oiled skid zone -> Back 40% dry maple hook zone!
+    headPinZ: 14.6,      // Tuned perspective distance so 10 pins look crisp & monumental!
+    deckEndZ: 16.4,
+    ballR: 0.116,
+    pinR: 0.064,
+    ballMass: 6.8,       // 15 lb pro reactive resin ball
+    pinMass: 1.55        // 3.4 lb USBC maple pin
   };
+
+  const BALL_ATLAS = { cols: 8, rows: 8, cell: 112 }; // 64 3D orientations per ball!
+  const PIN_ATLAS  = { tilts: 12, dirs: 8, cell: 96 }; // 96 3D falling/tumbling frames!
 
   const THEMES = {
     maple: {
       name: 'מייפל קלאסי',
       shortName: 'מייפל',
-      bgTop: '#070b14',
-      bgMid: '#12182b',
-      laneA: '#c68c44',
-      laneB: '#a97230',
-      gutterCol: '#131926',
+      bgKey: 'bg_maple',
+      laneA: '#ce9248',
+      laneB: '#ae7632',
+      gutterCol: '#111724',
       railGlow: '#38e8ff',
-      arrowCol: 'rgba(65, 36, 12, 0.78)',
-      texAlpha: 0.36
+      arrowCol: 'rgba(62, 34, 10, 0.82)',
+      texAlpha: 0.34,
+      reflAlpha: 0.24
     },
     cosmic: {
       name: 'קוסמי ניאון',
       shortName: 'ניאון',
-      bgTop: '#050414',
-      bgMid: '#170a32',
-      laneA: '#1e1646',
-      laneB: '#161036',
-      gutterCol: '#09061a',
+      bgKey: 'bg_cosmic',
+      laneA: '#1e164a',
+      laneB: '#140f36',
+      gutterCol: '#080618',
       railGlow: '#e879f9',
-      arrowCol: 'rgba(56, 232, 255, 0.85)',
-      texAlpha: 0.12
+      arrowCol: 'rgba(56, 232, 255, 0.88)',
+      texAlpha: 0.12,
+      reflAlpha: 0.30
     },
     royal: {
       name: 'רויאל כהה',
       shortName: 'רויאל',
-      bgTop: '#060911',
-      bgMid: '#121622',
-      laneA: '#4e3524',
-      laneB: '#3a2518',
+      bgKey: 'bg_royal',
+      laneA: '#543926',
+      laneB: '#3c2719',
       gutterCol: '#0b0e18',
       railGlow: '#f0ca72',
-      arrowCol: 'rgba(240, 202, 114, 0.78)',
-      texAlpha: 0.24
+      arrowCol: 'rgba(240, 202, 114, 0.82)',
+      texAlpha: 0.24,
+      reflAlpha: 0.26
     }
   };
   const THEME_KEYS = ['maple', 'cosmic', 'royal'];
 
   const BALL_SKINS = [
-    { key: 'ball_cyan',    name: 'כדור ציאן', src: 'sprites/ball_cyan.png' },
-    { key: 'ball_gold',    name: 'כדור זהב',  src: 'sprites/ball_gold.png' },
-    { key: 'ball_crimson', name: 'כדור אודם', src: 'sprites/ball_crimson.png' }
+    { key: 'ball_cyan',    name: 'כדור ציאן', icon: 'sprites/icon_ball_cyan.png' },
+    { key: 'ball_gold',    name: 'כדור זהב',  icon: 'sprites/icon_ball_gold.png' },
+    { key: 'ball_crimson', name: 'כדור אודם', icon: 'sprites/icon_ball_crimson.png' }
   ];
 
-  // Official equilateral 10-pin rack layout (spacing = 0.305m)
-  const PIN_SP = 0.285;
-  const PIN_ROW_Z = 0.255;
+  // Official equilateral 10-pin triangle rack
+  const PIN_SP = 0.295;
+  const PIN_ROW_Z = 0.262;
   const RACK_COORDS = [
     { id: 1,  x:  0.0,            z: LANE.headPinZ },
     { id: 2,  x: -PIN_SP * 0.5,   z: LANE.headPinZ + PIN_ROW_Z },
@@ -143,17 +148,19 @@
   };
 
   // --------------------------------------------------------------------------
-  // 3. 3D SPRITE LOADER
+  // 3. 288-FRAME 3D ATLAS & FULL-INTERIOR SPRITE LOADER
   // --------------------------------------------------------------------------
   const SPRITES = {};
   const SPRITE_LIST = [
-    ['pin_stand', 'sprites/pin_stand.png'],
-    ['pin_fall', 'sprites/pin_fall.png'],
-    ['ball_cyan', 'sprites/ball_cyan.png'],
-    ['ball_crimson', 'sprites/ball_crimson.png'],
-    ['ball_gold', 'sprites/ball_gold.png'],
-    ['lane_maple', 'sprites/lane_maple.png'],
-    ['ad_alley', 'sprites/ad_omnibeat_alley.png']
+    ['ball_cyan',    'sprites/ball_cyan_atlas.webp'],
+    ['ball_crimson', 'sprites/ball_crimson_atlas.webp'],
+    ['ball_gold',    'sprites/ball_gold_atlas.webp'],
+    ['pin_atlas',    'sprites/pin_3d_atlas.webp'],
+    ['bg_maple',     'sprites/alley_bg_maple.webp'],
+    ['bg_cosmic',    'sprites/alley_bg_cosmic.webp'],
+    ['bg_royal',     'sprites/alley_bg_royal.webp'],
+    ['lane_maple',   'sprites/lane_maple.webp'],
+    ['ad_alley',     'sprites/ad_omnibeat_alley.webp']
   ];
   for (const [k, src] of SPRITE_LIST) {
     const im = new Image();
@@ -196,7 +203,7 @@
     preloadManifest() {
       if (this.loadingStarted) return;
       this.loadingStarted = true;
-      fetch('sounds.json?v=1.0')
+      fetch('sounds.json?v=2.0')
         .then((r) => (r.ok ? r.json() : null))
         .then((mf) => {
           if (!mf) return;
@@ -237,14 +244,10 @@
             decoded = true;
             break;
           } catch (_) {
-            if (url.startsWith('http') && !this.htmlFallback[key]) {
-              this.htmlFallback[key] = url;
-            }
+            if (url.startsWith('http') && !this.htmlFallback[key]) this.htmlFallback[key] = url;
           }
         }
-        if (!decoded && this.isOfflineHost && cfg.local) {
-          this.htmlFallback[key] = cfg.local;
-        }
+        if (!decoded && this.isOfflineHost && cfg.local) this.htmlFallback[key] = cfg.local;
       }
     }
     detectAttackOffset(buf) {
@@ -310,31 +313,29 @@
       if (this.muted) return;
       this.unlock();
       this.vibrate(14);
-      this.playSample('roll', 0.78, 1.0, panX);
+      this.playSample('roll', 0.80, 1.0, panX);
     }
     playPinCrash(heavy = false, panX = 0) {
       const now = performance.now();
-      if (!heavy && now - this.lastPinMs < 55) return;
+      if (!heavy && now - this.lastPinMs < 48) return;
       this.lastPinMs = now;
       if (this.muted) return;
       this.unlock();
-      this.vibrate(heavy ? 32 : 16);
-      if (heavy) {
-        if (this.playSample('pin_strike', 0.96, 1.0, panX)) return;
-      }
-      if (this.playSample('pin_hit', heavy ? 0.94 : 0.72, 0.92 + Math.random() * 0.22, panX)) return;
+      this.vibrate(heavy ? 36 : 16);
+      if (heavy && this.playSample('pin_strike', 0.98, 1.0, panX)) return;
+      if (this.playSample('pin_hit', heavy ? 0.94 : 0.72, 0.90 + Math.random() * 0.24, panX)) return;
       this.playWoodKnock(heavy);
     }
     playGutter(panX = 0) {
       if (this.muted) return;
       this.unlock();
       this.vibrate(18);
-      this.playSample('gutter', 0.82, 0.95, panX);
+      this.playSample('gutter', 0.84, 0.95, panX);
     }
     playCheer() {
       if (this.muted) return;
       this.unlock();
-      this.playSample('cheer', 0.62, 1.0, 0);
+      this.playSample('cheer', 0.65, 1.0, 0);
     }
     playPop() {
       if (this.muted) return;
@@ -347,7 +348,7 @@
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = 'triangle';
-      o.frequency.setValueAtTime(heavy ? 480 : 680, t);
+      o.frequency.setValueAtTime(heavy ? 500 : 720, t);
       o.frequency.exponentialRampToValueAtTime(160, t + 0.08);
       g.gain.setValueAtTime(heavy ? 0.34 : 0.20, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
@@ -359,97 +360,70 @@
 
   // --------------------------------------------------------------------------
   // 5. FOUR SEPARATE DEDICATED AI BOWLER ENGINES (Novice / Tactical / Master / Grandmaster)
-  //    Each plans a live physical throw { startX, vx, vz, spin } based on standing pins!
   // --------------------------------------------------------------------------
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  function solveThrowToTarget(startX, targetX, speedZ, spin) {
-    // Ball starts at (startX, 0) and arrives at z = headPinZ in time T = headPinZ / speedZ
-    // Lateral motion: x(T) = startX + vx*T + 0.5*spin*T^2 (where spin kicks in after oil break!)
-    const T = LANE.headPinZ / speedZ;
-    const hookFactor = 0.32 * spin * T * T;
-    const vx = (targetX - startX - hookFactor) / T;
+  // Exact physics-matched oil-break hook solver for AI!
+  function solveOilBreakThrow(startX, targetX, speedZ, spin) {
+    // Ball travels z: 0.55 -> LANE.headPinZ (14.6)
+    // Oil skid (0.55 -> 9.2): lateral accel = spin * 0.20
+    // Dry hook (9.2 -> 14.6): lateral accel = spin * 1.45
+    const tOil = (LANE.oilEndZ - 0.55) / speedZ;
+    const tDry = (LANE.headPinZ - LANE.oilEndZ) / speedZ;
+    const tTot = tOil + tDry;
+    const hookDisp = 0.5 * (spin * 0.20) * tOil * tOil
+      + (spin * 0.20 * tOil) * tDry
+      + 0.5 * (spin * 1.45) * tDry * tDry;
+    const vx = (targetX - startX - hookDisp) / tTot;
     return { startX, vx, vz: speedZ, spin };
   }
 
   function findSpareTargetX(standingPins) {
     if (standingPins.length === 0) return 0;
-    if (standingPins.length === 10) return 0.068; // Classic 1-3 right-handed strike pocket!
+    if (standingPins.length === 10) return 0.078; // 1-3 right-hand strike pocket!
     let sx = 0;
     for (const p of standingPins) sx += p.x;
     return sx / standingPins.length;
   }
 
-  // ENGINE 1: NOVICE BOWLER (ELO 850) — Straight amateur rolls, wide aim jitter
   class NoviceBowlerAI {
-    constructor() {
-      this.id = 'novice';
-      this.name = 'AI מתחיל';
-      this.elo = 'ELO 850';
-      this.scoreMult = 1.0;
-    }
+    constructor() { this.id = 'novice'; this.name = 'AI מתחיל'; this.elo = 'ELO 850'; this.scoreMult = 1.0; }
     planThrow(standingPins) {
       const target = findSpareTargetX(standingPins) + rand(-0.34, 0.34);
-      const startX = clamp(rand(-0.22, 0.22), -0.36, 0.36);
-      const speedZ = rand(10.8, 12.6);
-      const spin = rand(-0.10, 0.10);
-      return solveThrowToTarget(startX, target, speedZ, spin);
+      const startX = clamp(rand(-0.22, 0.22), -0.38, 0.38);
+      return solveOilBreakThrow(startX, target, rand(8.8, 10.6), rand(-0.14, 0.14));
     }
   }
 
-  // ENGINE 2: TACTICAL BOWLER (ELO 1450) — League bowler with light pocket hook & spare aim
   class TacticalBowlerAI {
-    constructor() {
-      this.id = 'tactical';
-      this.name = 'AI טקטיקן';
-      this.elo = 'ELO 1450';
-      this.scoreMult = 1.4;
-    }
+    constructor() { this.id = 'tactical'; this.name = 'AI טקטיקן'; this.elo = 'ELO 1450'; this.scoreMult = 1.4; }
     planThrow(standingPins) {
       const isFull = standingPins.length === 10;
-      const target = findSpareTargetX(standingPins) + rand(-0.16, 0.16);
-      const startX = isFull ? rand(0.08, 0.22) : clamp(-target * 0.45, -0.35, 0.35);
-      const speedZ = rand(12.8, 14.4);
-      const spin = isFull ? rand(-0.42, -0.22) : rand(-0.12, 0.12);
-      return solveThrowToTarget(startX, target, speedZ, spin);
+      const target = findSpareTargetX(standingPins) + rand(-0.15, 0.15);
+      const startX = isFull ? rand(0.08, 0.24) : clamp(-target * 0.45, -0.38, 0.38);
+      return solveOilBreakThrow(startX, target, rand(10.6, 12.0), isFull ? rand(-0.68, -0.38) : rand(-0.15, 0.15));
     }
   }
 
-  // ENGINE 3: MASTER BOWLER (ELO 2050) — Pro Tour high-rev pocket curve & disciplined spares
   class MasterBowlerAI {
-    constructor() {
-      this.id = 'master';
-      this.name = 'AI אמן';
-      this.elo = 'ELO 2050';
-      this.scoreMult = 2.0;
-    }
+    constructor() { this.id = 'master'; this.name = 'AI אמן'; this.elo = 'ELO 2050'; this.scoreMult = 2.0; }
     planThrow(standingPins) {
       const isFull = standingPins.length === 10;
-      const target = (isFull ? 0.068 : findSpareTargetX(standingPins)) + rand(-0.075, 0.075);
-      const startX = isFull ? rand(0.16, 0.28) : clamp(-target * 0.55, -0.38, 0.38);
-      const speedZ = rand(14.4, 15.8);
-      const spin = isFull ? rand(-0.78, -0.52) : (Math.abs(target) > 0.25 ? -Math.sign(target) * 0.18 : 0);
-      return solveThrowToTarget(startX, target, speedZ, spin);
+      const target = (isFull ? 0.078 : findSpareTargetX(standingPins)) + rand(-0.070, 0.070);
+      const startX = isFull ? rand(0.16, 0.30) : clamp(-target * 0.55, -0.40, 0.40);
+      return solveOilBreakThrow(startX, target, rand(11.8, 13.2), isFull ? rand(-1.25, -0.85) : 0);
     }
   }
 
-  // ENGINE 4: GRANDMASTER BOWLER (ELO 2550) — PBA Champion precision pocket cranker & split converter!
   class GrandmasterBowlerAI {
-    constructor() {
-      this.id = 'grandmaster';
-      this.name = 'AI רב-אמן';
-      this.elo = 'ELO 2550';
-      this.scoreMult = 3.0;
-    }
+    constructor() { this.id = 'grandmaster'; this.name = 'AI רב-אמן'; this.elo = 'ELO 2550'; this.scoreMult = 3.0; }
     planThrow(standingPins) {
       const isFull = standingPins.length === 10;
-      const pocket = (Math.random() < 0.85 ? 0.065 : -0.065);
-      const target = (isFull ? pocket : findSpareTargetX(standingPins)) + rand(-0.028, 0.028);
-      const startX = isFull ? (Math.sign(pocket) * 0.26) : clamp(-target * 0.62, -0.40, 0.40);
-      const speedZ = rand(15.6, 16.8);
-      const spin = isFull ? (-Math.sign(pocket) * rand(0.82, 1.02)) : 0;
-      return solveThrowToTarget(startX, target, speedZ, spin);
+      const pocket = (Math.random() < 0.85 ? 0.075 : -0.075);
+      const target = (isFull ? pocket : findSpareTargetX(standingPins)) + rand(-0.025, 0.025);
+      const startX = isFull ? (Math.sign(pocket) * 0.28) : clamp(-target * 0.62, -0.42, 0.42);
+      return solveOilBreakThrow(startX, target, rand(12.6, 13.8), isFull ? (-Math.sign(pocket) * rand(1.35, 1.65)) : 0);
     }
   }
 
@@ -461,41 +435,24 @@
   };
 
   // --------------------------------------------------------------------------
-  // 6. OFFICIAL BOWLING SCORING ENGINE (Supports 10 Frames or 5-Frame Quick Blitz!)
+  // 6. OFFICIAL BOWLING SCORING ENGINE (10 or 5 Frames)
   // --------------------------------------------------------------------------
   function createPlayerMatch(totalFrames) {
-    return {
-      rolls: [],
-      frameIdx: 0,
-      rollInFrame: 0,
-      done: false,
-      strikes: 0,
-      spares: 0,
-      bestRoll: 0,
-      totalFrames
-    };
+    return { rolls: [], frameIdx: 0, rollInFrame: 0, done: false, strikes: 0, spares: 0, bestRoll: 0, totalFrames };
   }
 
   function computeScorecard(rolls, totalFrames) {
     const frames = [];
-    let r = 0;
-    let runningTotal = 0;
-
+    let r = 0, runningTotal = 0;
     for (let f = 0; f < totalFrames; f++) {
       const isLast = (f === totalFrames - 1);
       if (!isLast) {
         const r1 = rolls[r];
-        if (r1 === undefined) {
-          frames.push({ idx: f + 1, sym: ['', ''], total: null });
-          continue;
-        }
+        if (r1 === undefined) { frames.push({ idx: f + 1, sym: ['', ''], total: null }); continue; }
         if (r1 === 10) {
           const b1 = rolls[r + 1], b2 = rolls[r + 2];
           let tot = null;
-          if (b1 !== undefined && b2 !== undefined) {
-            runningTotal += 10 + b1 + b2;
-            tot = runningTotal;
-          }
+          if (b1 !== undefined && b2 !== undefined) { runningTotal += 10 + b1 + b2; tot = runningTotal; }
           frames.push({ idx: f + 1, sym: ['', 'X'], total: tot });
           r += 1;
         } else {
@@ -508,10 +465,7 @@
             let tot = null;
             if (isSpare) {
               const b1 = rolls[r + 2];
-              if (b1 !== undefined) {
-                runningTotal += 10 + b1;
-                tot = runningTotal;
-              }
+              if (b1 !== undefined) { runningTotal += 10 + b1; tot = runningTotal; }
               frames.push({ idx: f + 1, sym: [r1 === 0 ? '-' : String(r1), '/'], total: tot });
             } else {
               runningTotal += r1 + r2;
@@ -522,28 +476,16 @@
           }
         }
       } else {
-        // Final frame (allows up to 3 rolls on strike or spare!)
         const r1 = rolls[r], r2 = rolls[r + 1], r3 = rolls[r + 2];
         const syms = [];
         if (r1 !== undefined) syms.push(r1 === 10 ? 'X' : (r1 === 0 ? '-' : String(r1)));
-        if (r2 !== undefined) {
-          if (r1 < 10 && r1 + r2 === 10) syms.push('/');
-          else syms.push(r2 === 10 ? 'X' : (r2 === 0 ? '-' : String(r2)));
-        }
-        if (r3 !== undefined) {
-          if (r1 === 10 && r2 < 10 && r2 + r3 === 10) syms.push('/');
-          else syms.push(r3 === 10 ? 'X' : (r3 === 0 ? '-' : String(r3)));
-        }
+        if (r2 !== undefined) syms.push((r1 < 10 && r1 + r2 === 10) ? '/' : (r2 === 10 ? 'X' : (r2 === 0 ? '-' : String(r2))));
+        if (r3 !== undefined) syms.push((r1 === 10 && r2 < 10 && r2 + r3 === 10) ? '/' : (r3 === 10 ? 'X' : (r3 === 0 ? '-' : String(r3))));
         let tot = null;
         if (r1 !== undefined && r2 !== undefined) {
           const needsThird = (r1 === 10) || (r1 + r2 === 10);
-          if (!needsThird) {
-            runningTotal += r1 + r2;
-            tot = runningTotal;
-          } else if (r3 !== undefined) {
-            runningTotal += r1 + r2 + r3;
-            tot = runningTotal;
-          }
+          if (!needsThird) { runningTotal += r1 + r2; tot = runningTotal; }
+          else if (r3 !== undefined) { runningTotal += r1 + r2 + r3; tot = runningTotal; }
         }
         frames.push({ idx: f + 1, sym: syms, total: tot });
       }
@@ -563,69 +505,78 @@
       return { highScore: 0, strikes: 0, wins: 0 };
     }
   }
-  function saveStats(st) {
-    try { localStorage.setItem(STATS_KEY, JSON.stringify(st)); } catch (_) {}
-  }
+  function saveStats(st) { try { localStorage.setItem(STATS_KEY, JSON.stringify(st)); } catch (_) {} }
 
   function createFreshPins() {
     return RACK_COORDS.map(c => ({
       id: c.id,
       x: c.x, z: c.z, y: 0,
       vx: 0, vz: 0, vy: 0,
-      tilt: 0, vTilt: 0,
-      rot: 0, vRot: 0,
+      tilt: 0,         // 0..1.85 rad (maps across 12 tilt frames in pin_3d_atlas!)
+      vTilt: 0,
+      fallAz: 0,       // 0..2pi fall direction around Y (maps across 8 direction rows in pin_3d_atlas!)
+      vAz: 0,
       down: false,
       removed: false
     }));
   }
 
   const state = {
-    mode: 'ai',          // 'ai' | 'pvp'
-    diff: 'tactical',    // 'novice' | 'tactical' | 'master' | 'grandmaster'
-    totalFrames: 10,     // 10 | 5
-    theme: 'maple',      // 'maple' | 'cosmic' | 'royal'
+    mode: 'ai',
+    diff: 'tactical',
+    totalFrames: 10,
+    theme: 'maple',
     ballSkinIdx: 0,
     showGuide: true,
     matchOver: false,
 
     players: [createPlayerMatch(10), createPlayerMatch(10)],
-    activePlayer: 0,     // 0 = You/P1, 1 = AI/P2
+    activePlayer: 0,
 
-    // Turn phases: 'aim' | 'ai_prep' | 'rolling' | 'settling'
+    // Phases: 'aim' | 'ai_prep' | 'rolling' | 'settling' | 'sweeping'
     phase: 'aim',
     phaseTimer: 0,
+    sweepProg: 0,
     pins: createFreshPins(),
     pinsStandingAtStart: 10,
 
-    // Ball 3D physical state
     ball: {
-      x: 0, z: 0.6, y: LANE.ballR,
+      x: 0, z: 0.55, y: LANE.ballR,
       vx: 0, vz: 0, spin: 0,
-      rotAngle: 0,
+      pitchRad: 0,     // 3D forward tumble angle -> atlas row (0..7)
+      yawRad: 0,       // 3D side hook spin -> atlas col (0..7)
       inGutter: false,
       crashedDeck: false,
       trail: []
     },
 
-    // Touch drag-and-flick launch state
+    // Dynamic TV Broadcast Follow-Camera state!
+    cam: {
+      z: -2.45,
+      y: 1.04,
+      x: 0,
+      targetZ: -2.45,
+      targetY: 1.04,
+      targetX: 0
+    },
+
     drag: {
       active: false,
       pointerId: null,
-      points: [],        // { x, y, t }
+      points: [],
       aimPreviewVx: 0,
       aimPreviewSpin: 0,
-      aimPower: 0
+      aimPreviewSpeed: 11.8
     },
 
+    slowMoTimer: 0,
     shake: 0,
     particles: [],
     toastTimer: null,
     stats: loadStats()
   };
 
-  function getActiveAI() {
-    return AI_ENGINES[state.diff] || AI_ENGINES.tactical;
-  }
+  function getActiveAI() { return AI_ENGINES[state.diff] || AI_ENGINES.tactical; }
 
   function showToast(msg, kind = '', ms = 1550) {
     dom.stageToast.textContent = msg;
@@ -640,64 +591,60 @@
     setTimeout(() => el.classList.remove('show'), 1450);
   }
 
-  function spawnParticles(x, y, z, color, count = 16) {
+  function spawnParticles(x, y, z, color, count = 18) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 0.6 + Math.random() * 2.2;
+      const spd = 0.7 + Math.random() * 2.5;
       state.particles.push({
         x, y, z,
         vx: Math.cos(a) * spd,
-        vy: 0.8 + Math.random() * 2.2,
+        vy: 0.9 + Math.random() * 2.4,
         vz: Math.sin(a) * spd,
         color,
         age: 0,
-        maxAge: 0.45 + Math.random() * 0.25
+        maxAge: 0.45 + Math.random() * 0.28
       });
     }
   }
 
   // --------------------------------------------------------------------------
-  // 8. 3D PERSPECTIVE ALLEY CAMERA PROJECTION
+  // 8. DYNAMIC 3D BROADCAST CAMERA PROJECTION (ZERO EMPTY VOID!)
   // --------------------------------------------------------------------------
   let CW = 360, CH = 480, DPR = 1;
-  const CAM = { eyeY: 1.35, eyeZ: -3.25, fov: 440, horY: 100 };
+  let BASE_FOV = 440, HOR_Y = 180;
 
   function resizeCanvas() {
     const rect = dom.alleyStage.getBoundingClientRect();
     CW = Math.max(240, rect.width);
-    CH = Math.max(280, rect.height);
+    CH = Math.max(260, rect.height);
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(CW * DPR);
     canvas.height = Math.round(CH * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    updateCamera();
+    // Frame the full lane width + gutters comfortably at foul line with rich 50% horizon alignment!
+    const distApproach = 2.45;
+    const halfPxAtApproach = Math.min(CW * 0.46, CH * 0.48);
+    BASE_FOV = (halfPxAtApproach * distApproach) / LANE.gutterOuter;
+    HOR_Y = CH * 0.43; // Matches alley_bg_*.webp vanishing point perfectly!
   }
   window.addEventListener('resize', resizeCanvas);
-
-  function updateCamera() {
-    // Fit lane + twin gutters cleanly at foul line (z = 0) with deep vanishing perspective to pin deck (z = 19.2)!
-    const distFoul = -CAM.eyeZ;
-    const halfPxAtFoul = Math.min(CW * 0.44, CH * 0.42);
-    CAM.fov = (halfPxAtFoul * distFoul) / LANE.gutterOuter;
-    CAM.horY = CH * 0.25;
-  }
   resizeCanvas();
 
   function project3D(wx, wy, wz) {
-    const dz = Math.max(0.55, wz - CAM.eyeZ);
-    const scale = CAM.fov / dz;
-    const sx = CW * 0.5 + wx * scale;
-    const sy = CAM.horY - (wy - CAM.eyeY) * scale;
+    const dz = Math.max(0.55, wz - state.cam.z);
+    const scale = BASE_FOV / dz;
+    const sx = CW * 0.5 + (wx - state.cam.x) * scale;
+    const sy = HOR_Y - (wy - state.cam.y) * scale;
     return { x: sx, y: sy, scale, dz };
   }
 
   function screenXToLaneX(sx) {
-    const sc = CAM.fov / (0.6 - CAM.eyeZ);
-    return clamp((sx - CW * 0.5) / sc, -LANE.halfW + 0.08, LANE.halfW - 0.08);
+    const sc = BASE_FOV / (0.55 - state.cam.z);
+    return clamp((sx - CW * 0.5) / sc + state.cam.x, -LANE.halfW + 0.08, LANE.halfW - 0.08);
   }
 
   // --------------------------------------------------------------------------
-  // 9. MATCH LIFECYCLE, TURN TRANSITIONS & 10-PIN PHYSICS
+  // 9. MATCH LIFECYCLE & TRUE RIGID-BODY 10-PIN + OIL-BREAK PHYSICS ENGINE
   // --------------------------------------------------------------------------
   function resetBallAtApproach(startX = 0) {
     state.ball.x = clamp(startX, -LANE.halfW + 0.08, LANE.halfW - 0.08);
@@ -706,9 +653,14 @@
     state.ball.vx = 0;
     state.ball.vz = 0;
     state.ball.spin = 0;
+    state.ball.pitchRad = 0;
+    state.ball.yawRad = 0;
     state.ball.inGutter = false;
     state.ball.crashedDeck = false;
     state.ball.trail = [];
+    state.cam.targetZ = -2.45;
+    state.cam.targetY = 1.04;
+    state.cam.targetX = 0;
   }
 
   function startNewMatch() {
@@ -719,12 +671,15 @@
     state.pinsStandingAtStart = 10;
     state.particles = [];
     state.shake = 0;
+    state.slowMoTimer = 0;
+    state.sweepProg = 0;
     resetBallAtApproach(0);
+    state.cam.z = -2.45; state.cam.y = 1.04; state.cam.x = 0;
     state.phase = 'aim';
     state.phaseTimer = 0;
     dom.endModal.classList.add('hidden');
     syncUI();
-    showToast('עלה למסלול — החלק למעלה לזריקה!', '', 1300);
+    showToast('החלק למעלה — סובב את האצבע להוק מקצועי!', '', 1450);
   }
 
   function launchBall(startX, vx, vz, spin) {
@@ -739,7 +694,7 @@
     syncUI();
   }
 
-  function finishCurrentRoll() {
+  function beginSweepTransition() {
     const knockedNow = state.pins.filter(p => !p.removed && p.down).length;
     const pl = state.players[state.activePlayer];
     const isP1 = (state.activePlayer === 0);
@@ -756,12 +711,12 @@
     if (isStrike) {
       pl.strikes++;
       if (isP1) { state.stats.strikes++; saveStats(state.stats); }
-      showToast('STRIKE! מכה מושלמת!', 'strike', 1650);
+      showToast('STRIKE! פיצוץ מושלם בכיס!', 'strike', 1650);
       flashDelta(isP1 ? dom.botDelta : dom.topDelta, 'STRIKE!');
       sound.playCheer();
     } else if (isSpare) {
       pl.spares++;
-      showToast('SPARE! ניקוי מושלם!', 'strike', 1500);
+      showToast('SPARE! ניקוי מלא!', 'strike', 1500);
       flashDelta(isP1 ? dom.botDelta : dom.topDelta, 'SPARE /');
       sound.playCheer();
     } else if (isGutter) {
@@ -771,58 +726,36 @@
       flashDelta(isP1 ? dom.botDelta : dom.topDelta, '+' + knockedNow);
     }
 
-    // Advance bowling frame rules (including 10th/final frame bonus rolls!)
     let frameFinished = false;
     let resetRack = false;
-
     if (!isLastFrame) {
       if (pl.rollInFrame === 0) {
-        if (knockedNow === 10) {
-          frameFinished = true;
-          resetRack = true;
-        } else {
-          pl.rollInFrame = 1;
-          // Clear fallen pins only!
-          for (const p of state.pins) if (p.down) p.removed = true;
-        }
-      } else {
-        frameFinished = true;
-        resetRack = true;
-      }
+        if (knockedNow === 10) { frameFinished = true; resetRack = true; }
+        else { pl.rollInFrame = 1; }
+      } else { frameFinished = true; resetRack = true; }
     } else {
-      // Final Frame Rules!
       if (pl.rollInFrame === 0) {
         pl.rollInFrame = 1;
         if (knockedNow === 10) resetRack = true;
-        else for (const p of state.pins) if (p.down) p.removed = true;
       } else if (pl.rollInFrame === 1) {
         const prevRoll = pl.rolls[pl.rolls.length - 2];
         const earnedBonus = (prevRoll === 10) || (prevRoll + knockedNow === 10);
         if (earnedBonus) {
           pl.rollInFrame = 2;
           if (knockedNow === 10 || (prevRoll < 10 && prevRoll + knockedNow === 10)) resetRack = true;
-          else for (const p of state.pins) if (p.down) p.removed = true;
-        } else {
-          frameFinished = true;
-          resetRack = true;
-        }
-      } else {
-        frameFinished = true;
-        resetRack = true;
-      }
+        } else { frameFinished = true; resetRack = true; }
+      } else { frameFinished = true; resetRack = true; }
     }
 
     if (frameFinished) {
       pl.frameIdx++;
       pl.rollInFrame = 0;
       if (pl.frameIdx >= state.totalFrames) pl.done = true;
-      // Switch active bowler if other player isn't done
       const other = 1 - state.activePlayer;
       if (!state.players[other].done) state.activePlayer = other;
       resetRack = true;
     }
 
-    // Check if BOTH players finished all frames -> Match Over!
     if (state.players[0].done && state.players[1].done) {
       state.matchOver = true;
       syncUI();
@@ -830,12 +763,25 @@
       return;
     }
 
-    if (resetRack) state.pins = createFreshPins();
-    resetBallAtApproach(0);
+    state.pendingResetRack = resetRack;
+    state.phase = 'sweeping';
+    state.sweepProg = 0;
+    state.cam.targetZ = -2.45;
+    state.cam.targetY = 1.04;
+    state.cam.targetX = 0;
+    syncUI();
+  }
 
+  function finishSweep() {
+    if (state.pendingResetRack) {
+      state.pins = createFreshPins();
+    } else {
+      for (const p of state.pins) if (p.down) p.removed = true;
+    }
+    resetBallAtApproach(0);
     if (state.mode === 'ai' && state.activePlayer === 1) {
       state.phase = 'ai_prep';
-      state.phaseTimer = 0.85;
+      state.phaseTimer = 0.72;
     } else {
       state.phase = 'aim';
       state.phaseTimer = 0;
@@ -874,7 +820,7 @@
     } catch (_) {}
 
     if (p1Won) sound.playCheer();
-    dom.endP1Img.src = BALL_SKINS[state.ballSkinIdx].src;
+    dom.endP1Img.src = BALL_SKINS[state.ballSkinIdx].icon;
     dom.endP1Num.textContent = sc1;
     dom.endP2Num.textContent = sc2;
     dom.endP1Lbl.textContent = state.mode === 'pvp' ? 'שחקן 1' : 'אתה';
@@ -886,13 +832,23 @@
     syncStatsModal();
   }
 
-  function stepPhysics(dt) {
-    state.shake = Math.max(0, state.shake - dt * 3.5);
+  function stepPhysics(rawDt) {
+    if (state.slowMoTimer > 0) state.slowMoTimer = Math.max(0, state.slowMoTimer - rawDt);
+    const dt = state.slowMoTimer > 0 ? rawDt * 0.36 : rawDt;
+
+    state.shake = Math.max(0, state.shake - rawDt * 3.5);
+
+    // Smooth cinematic Broadcast Follow-Cam glide!
+    const camSmooth = 1 - Math.exp(-rawDt * 5.2);
+    state.cam.z += (state.cam.targetZ - state.cam.z) * camSmooth;
+    state.cam.y += (state.cam.targetY - state.cam.y) * camSmooth;
+    state.cam.x += (state.cam.targetX - state.cam.x) * camSmooth;
+
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
       p.age += dt;
       if (p.age >= p.maxAge) { state.particles.splice(i, 1); continue; }
-      p.vy -= 6.5 * dt;
+      p.vy -= 7.2 * dt;
       p.x += p.vx * dt;
       p.y = Math.max(0.02, p.y + p.vy * dt);
       p.z += p.vz * dt;
@@ -900,8 +856,17 @@
 
     if (state.matchOver) return;
 
+    if (state.phase === 'sweeping') {
+      state.sweepProg += rawDt * 1.45;
+      if (state.sweepProg >= 1.0) {
+        state.sweepProg = 0;
+        finishSweep();
+      }
+      return;
+    }
+
     if (state.phase === 'ai_prep') {
-      state.phaseTimer -= dt;
+      state.phaseTimer -= rawDt;
       if (state.phaseTimer <= 0) {
         const standing = state.pins.filter(p => !p.removed && !p.down);
         const plan = getActiveAI().planThrow(standing);
@@ -913,36 +878,51 @@
     if (state.phase !== 'rolling' && state.phase !== 'settling') return;
 
     const b = state.ball;
-    const substeps = 6;
+    // Dynamic Broadcast Camera tracks ball down the lane into a dramatic Pin-Deck Close-Up!
+    if (b.z > 2.2) {
+      const zoomFrac = clamp((b.z - 2.2) / (LANE.headPinZ - 2.8), 0, 1);
+      state.cam.targetZ = -2.45 + zoomFrac * 10.2;   // Glides right up to z = +7.75m!
+      state.cam.targetY = 1.04 - zoomFrac * 0.22;    // Lowers slightly for dramatic pin impact angle!
+      state.cam.targetX = clamp(b.x * 0.38 * zoomFrac, -0.22, 0.22);
+    }
+
+    // 12-Substep True Rigid-Body Multi-Pin Physics!
+    const substeps = 12;
     const h = dt / substeps;
 
     for (let s = 0; s < substeps; s++) {
-      // Advance bowling ball
-      if (b.z < LANE.length + 1.2) {
+      // 1. Advance 15lb Bowling Ball with 38ft Oil-Skid -> Dry-Backend Hook Physics!
+      if (b.z < LANE.deckEndZ + 1.0) {
         if (!b.inGutter) {
-          // Oiled front half -> dry backend hook! Spin bites harder past z = 8m!
-          const dryGrip = b.z > 6.5 ? 1.15 : 0.35;
-          b.vx += b.spin * dryGrip * h;
+          const inDryZone = b.z >= LANE.oilEndZ;
+          const hookMult = inDryZone ? 1.45 : 0.20;
+          b.vx += b.spin * hookMult * h;
+          // Realistic rolling resistance & hook torque exhaustion in dry backend
+          if (inDryZone) {
+            b.spin *= Math.pow(0.988, h * 60);
+            b.vz *= Math.pow(0.996, h * 60);
+          }
           b.x += b.vx * h;
           b.z += b.vz * h;
-          b.rotAngle += b.vz * h * 4.5;
 
-          // Check gutter drop!
-          if (Math.abs(b.x) > LANE.halfW + 0.015) {
+          // True 3D angular rotation (forward roll pitch + hook axis yaw -> selects exact 3D atlas frame!)
+          b.pitchRad = (b.pitchRad + (b.vz / LANE.ballR) * h * 0.42) % (Math.PI * 2);
+          b.yawRad = (b.yawRad + b.spin * h * 2.8 + (b.vx / LANE.ballR) * h * 0.30) % (Math.PI * 2);
+
+          if (Math.abs(b.x) > LANE.halfW + 0.012) {
             b.inGutter = true;
-            b.x = Math.sign(b.x) * (LANE.halfW + 0.095);
+            b.x = Math.sign(b.x) * (LANE.halfW + 0.105);
             b.vx = 0;
             b.spin = 0;
             sound.playGutter(clamp(b.x / LANE.gutterOuter, -0.85, 0.85));
           }
         } else {
-          // Rolls straight down the dark gutter channel
-          b.z += b.vz * 0.92 * h;
-          b.rotAngle += b.vz * h * 3.8;
+          b.z += b.vz * 0.90 * h;
+          b.pitchRad = (b.pitchRad + (b.vz / LANE.ballR) * h * 0.38) % (Math.PI * 2);
         }
       }
 
-      // Ball-to-Pin Elastic Collisions (massive ball momentum transfers cleanly to pins!)
+      // 2. Ball-to-Pin True Mass-Ratio Elastic Collisions (6.8kg Ball vs 1.55kg Pin!)
       if (!b.inGutter) {
         for (const pin of state.pins) {
           if (pin.removed) continue;
@@ -953,36 +933,47 @@
           if (dist < minD && dist > 1e-4) {
             const nx = dx / dist;
             const nz = dz / dist;
-            pin.x = b.x + nx * (minD + 0.004);
-            pin.z = b.z + nz * (minD + 0.004);
+            const overlap = minD - dist;
+            pin.x += nx * (overlap + 0.004);
+            pin.z += nz * (overlap + 0.004);
 
-            const impactSpd = Math.hypot(b.vx, b.vz);
-            const scatter = 0.85 + Math.random() * 0.35;
-            pin.vx += nx * impactSpd * 0.68 * scatter + b.vx * 0.35;
-            pin.vz += nz * impactSpd * 0.68 * scatter + b.vz * 0.25;
-            pin.vy = Math.max(pin.vy, 1.4 + Math.random() * 1.4);
-            pin.vTilt = (nx >= 0 ? 1 : -1) * (6.5 + Math.random() * 5.0);
-            pin.vRot = (Math.random() - 0.5) * 14;
-            pin.down = true;
+            const rvx = b.vx - pin.vx;
+            const rvz = b.vz - pin.vz;
+            const vn = rvx * nx + rvz * nz;
+            if (vn > 0) {
+              const e = 0.72;
+              const jImp = ((1 + e) * vn) / (1 / LANE.ballMass + 1 / LANE.pinMass);
+              // Impulse on pin (huge realistic transfer!)
+              pin.vx += (jImp / LANE.pinMass) * nx + b.vx * 0.16;
+              pin.vz += (jImp / LANE.pinMass) * nz + b.vz * 0.12;
+              // Realistic modest deflection of heavy 15lb ball!
+              b.vx -= (jImp / LANE.ballMass) * nx * 0.75;
+              b.vz = Math.max(4.5, b.vz - (jImp / LANE.ballMass) * nz * 0.55);
 
-            // Ball only slightly deflected (heavy 15lb ball!)
-            b.vx -= nx * 0.22;
-            b.vz = Math.max(4.5, b.vz * 0.955);
+              // Impart 3D tumble direction & angular tipping velocity!
+              pin.fallAz = Math.atan2(pin.vx, pin.vz);
+              pin.vTilt = Math.max(pin.vTilt, 5.2 + vn * 0.75);
+              pin.vy = Math.max(pin.vy, 1.15 + Math.min(2.6, vn * 0.18));
+              pin.vAz = (Math.random() - 0.5) * 4.5;
+              pin.down = true;
 
-            if (!b.crashedDeck) {
-              b.crashedDeck = true;
-              const isPocket = Math.abs(b.x) < 0.16 && impactSpd > 11.5;
-              state.shake = isPocket ? 0.55 : 0.30;
-              sound.playPinCrash(isPocket, clamp(pin.x / LANE.halfW, -0.8, 0.8));
-              spawnParticles(pin.x, 0.25, pin.z, '#f8de9d', isPocket ? 22 : 12);
-            } else {
-              sound.playPinCrash(false, clamp(pin.x / LANE.halfW, -0.8, 0.8));
+              if (!b.crashedDeck) {
+                b.crashedDeck = true;
+                const isPocket = Math.abs(b.x) < 0.165 && vn > 9.0;
+                state.shake = isPocket ? 0.62 : 0.30;
+                if (isPocket) state.slowMoTimer = 0.14;
+                sound.playPinCrash(isPocket, clamp(pin.x / LANE.halfW, -0.8, 0.8));
+                spawnParticles(pin.x, 0.22, pin.z, '#fbe3a5', isPocket ? 24 : 12);
+                if (isPocket) spawnParticles(pin.x, 0.28, pin.z, '#38e8ff', 12);
+              } else {
+                sound.playPinCrash(false, clamp(pin.x / LANE.halfW, -0.8, 0.8));
+              }
             }
           }
         }
       }
 
-      // Pin-to-Pin Domino Chain Reactions!
+      // 3. Pin-to-Pin 3D Domino Chain Collisions (including flying/tilted pin reach!)
       for (let i = 0; i < state.pins.length; i++) {
         const a = state.pins[i];
         if (a.removed) continue;
@@ -992,81 +983,108 @@
           const dx = c.x - a.x;
           const dz = c.z - a.z;
           const dist = Math.hypot(dx, dz);
-          const minD = LANE.pinR * 2.18;
-          if (dist < minD && dist > 1e-4) {
+          // A falling pin sweeps a wider effective knock radius (~0.17m) as its neck swings down!
+          const effR = LANE.pinR * 2.15 + (a.tilt > 0.35 || c.tilt > 0.35 ? 0.055 : 0);
+          if (dist < effR && dist > 1e-4) {
             const nx = dx / dist;
             const nz = dz / dist;
-            const overlap = (minD - dist) * 0.5;
+            const overlap = (effR - dist) * 0.5;
             a.x -= nx * overlap; a.z -= nz * overlap;
             c.x += nx * overlap; c.z += nz * overlap;
 
             const rvx = a.vx - c.vx;
             const rvz = a.vz - c.vz;
             const vn = rvx * nx + rvz * nz;
-            if (vn > 0) {
-              const imp = vn * 0.82;
-              a.vx -= nx * imp * 0.45; a.vz -= nz * imp * 0.45;
-              c.vx += nx * imp * 0.92; c.vz += nz * imp * 0.92;
-              if (Math.hypot(c.vx, c.vz) > 0.65) {
-                c.down = true;
-                c.vy = Math.max(c.vy, 0.8 + Math.random() * 0.8);
-                c.vTilt = (nx >= 0 ? 1 : -1) * (5.5 + Math.random() * 4.5);
+            if (vn > 0.15) {
+              const imp = vn * 0.86;
+              a.vx -= nx * imp * 0.48; a.vz -= nz * imp * 0.48;
+              c.vx += nx * imp * 0.94; c.vz += nz * imp * 0.94;
+
+              const kickToC = Math.hypot(c.vx, c.vz);
+              if (kickToC > 0.55) {
+                c.fallAz = Math.atan2(c.vx, c.vz);
+                c.vTilt = Math.max(c.vTilt, 2.8 + kickToC * 1.15);
+                if (kickToC > 1.1) c.vy = Math.max(c.vy, 0.55 + Math.min(1.6, kickToC * 0.2));
                 sound.playPinCrash(false, clamp(c.x / LANE.halfW, -0.8, 0.8));
               }
-              if (Math.hypot(a.vx, a.vz) > 0.65 && !a.down) {
-                a.down = true;
-                a.vTilt = (-nx >= 0 ? 1 : -1) * 5.5;
+              const kickToA = Math.hypot(a.vx, a.vz);
+              if (kickToA > 0.55 && a.tilt < 0.25) {
+                a.fallAz = Math.atan2(a.vx, a.vz);
+                a.vTilt = Math.max(a.vTilt, 2.4 + kickToA * 0.9);
               }
             }
           }
         }
       }
 
-      // Advance moving/tumbling pins + side kickback walls on pin deck!
+      // 4. Advance Pin Rigid-Body Wobble / Tipping / Gravity / Kickback Bounces!
       for (const pin of state.pins) {
         if (pin.removed) continue;
-        if (pin.down || Math.abs(pin.vx) > 0.02 || Math.abs(pin.vz) > 0.02) {
+        const spd = Math.hypot(pin.vx, pin.vz);
+        if (pin.tilt > 0.001 || Math.abs(pin.vTilt) > 0.01 || spd > 0.02 || pin.y > 0) {
           pin.x += pin.vx * h;
           pin.z += pin.vz * h;
-          pin.vy -= 9.5 * h;
+          pin.vy -= 9.8 * h;
           pin.y = Math.max(0, pin.y + pin.vy * h);
-          if (pin.y === 0 && pin.vy < 0) pin.vy = Math.abs(pin.vy) * 0.35;
-          pin.vx *= Math.pow(0.95, h * 60);
-          pin.vz *= Math.pow(0.95, h * 60);
-          pin.tilt = clamp(pin.tilt + pin.vTilt * h, -1.55, 1.55);
-          pin.rot += pin.vRot * h;
-          // Bounce off wooden pin-deck side kickbacks (causes classic messenger strikes!)
-          if (Math.abs(pin.x) > LANE.gutterOuter - 0.05) {
-            pin.x = Math.sign(pin.x) * (LANE.gutterOuter - 0.05);
-            pin.vx = -pin.vx * 0.62;
+          if (pin.y === 0 && pin.vy < 0) pin.vy = Math.abs(pin.vy) * 0.34;
+
+          // Realistic center-of-mass tipping physics!
+          // Below 0.28 rad (16°): gravity pulls pin back upright (dramatic wobble!)
+          // Above 0.28 rad: gravity accelerates pin toppling all the way down (95°–105°)!
+          if (pin.tilt < 0.28 && !pin.down) {
+            pin.vTilt -= 16.0 * pin.tilt * h;
+            pin.vTilt *= Math.pow(0.92, h * 60);
+          } else {
+            pin.down = true;
+            if (pin.tilt < 1.56) {
+              pin.vTilt += 13.5 * Math.sin(Math.min(1.5, pin.tilt + 0.18)) * h;
+            } else {
+              // Lying flat on deck — settle bounce!
+              pin.vTilt *= Math.pow(0.82, h * 60);
+            }
           }
-          if (pin.z > LANE.length + 0.9) {
-            pin.vz *= 0.4;
+
+          pin.tilt = clamp(pin.tilt + pin.vTilt * h, 0, 1.82);
+          if (pin.tilt > 0.30) pin.down = true;
+          pin.fallAz += pin.vAz * h;
+          pin.vAz *= Math.pow(0.94, h * 60);
+
+          pin.vx *= Math.pow(0.955, h * 60);
+          pin.vz *= Math.pow(0.955, h * 60);
+
+          // Pin-deck wooden side kickback walls (genuine messenger strikes!)
+          if (Math.abs(pin.x) > LANE.gutterOuter - 0.06) {
+            pin.x = Math.sign(pin.x) * (LANE.gutterOuter - 0.06);
+            pin.vx = -pin.vx * 0.68;
+            pin.fallAz = Math.atan2(pin.vx, pin.vz);
+          }
+          // Back pit cushion
+          if (pin.z > LANE.deckEndZ + 0.35) {
+            pin.z = LANE.deckEndZ + 0.35;
+            pin.vz = -Math.abs(pin.vz) * 0.28;
           }
         }
       }
     }
 
-    // Trail recording
-    if (state.phase === 'rolling' && !b.inGutter && b.z < LANE.length) {
+    if (state.phase === 'rolling' && !b.inGutter && b.z < LANE.deckEndZ) {
       b.trail.push({ x: b.x, z: b.z });
-      if (b.trail.length > 22) b.trail.shift();
+      if (b.trail.length > 24) b.trail.shift();
     }
 
-    // Transition rolling -> settling once ball passes pin deck
-    if (state.phase === 'rolling' && b.z >= LANE.length + 0.6) {
+    if (state.phase === 'rolling' && b.z >= LANE.deckEndZ + 0.25) {
       state.phase = 'settling';
-      state.phaseTimer = 1.15;
+      state.phaseTimer = 1.25;
     } else if (state.phase === 'settling') {
-      state.phaseTimer -= dt;
+      state.phaseTimer -= rawDt;
       if (state.phaseTimer <= 0) {
-        finishCurrentRoll();
+        beginSweepTransition();
       }
     }
   }
 
   // --------------------------------------------------------------------------
-  // 10. UI SYNC (Scorecard Strip, Advantage Bar & Cards)
+  // 10. UI SYNC
   // --------------------------------------------------------------------------
   function syncStatsModal() {
     dom.statHigh.textContent = state.stats.highScore;
@@ -1089,7 +1107,7 @@
     dom.topPlayerName.textContent = isPvp ? 'שחקן 2' : ai.name;
     dom.topEloBadge.textContent = isPvp ? 'מקומי' : ai.elo;
     dom.botPlayerName.textContent = isPvp ? 'שחקן 1' : 'אתה';
-    dom.botBallImg.src = BALL_SKINS[state.ballSkinIdx].src;
+    dom.botBallImg.src = BALL_SKINS[state.ballSkinIdx].icon;
     dom.ballSkinLbl.textContent = BALL_SKINS[state.ballSkinIdx].name;
     dom.framesQuickLbl.textContent = `${state.totalFrames} פריימים`;
 
@@ -1107,7 +1125,7 @@
     dom.botPlayerStatus.textContent = state.matchOver
       ? 'המשחק הסתיים'
       : (p0Turn
-          ? (state.phase === 'aim' ? 'גרור ימינה/שמאלה והחלק למעלה לזריקה' : 'הכדור על המסלול...')
+          ? (state.phase === 'aim' ? 'גרור למיקום והחלק למעלה עם סיבוב הוק' : 'הכדור רץ על המסלול...')
           : 'ממתין לסיום התור של היריב');
 
     dom.topPlayerStatus.textContent = state.matchOver
@@ -1116,7 +1134,6 @@
           ? (isPvp ? 'תור שחקן 2 לזרוק!' : 'מכוון לפוקט וזורק...')
           : 'ממתין לתורו במסלול');
 
-    // Live Advantage Bar
     const diff = sc0.score - sc1.score;
     const prob = Math.round((1 / (1 + Math.exp(-diff / 28))) * 100);
     dom.evalP1Fill.style.width = clamp(prob, 8, 92) + '%';
@@ -1124,7 +1141,6 @@
     else if (prob > 50) dom.evalLabel.textContent = `יתרון ${prob}%`;
     else dom.evalLabel.textContent = `${isPvp ? 'שחקן 2' : 'AI'} ${100 - prob}%`;
 
-    // Render Official Bowling Scorecard Strip for the active player (or P1 on finish)
     const activeSc = state.activePlayer === 1 && isPvp ? sc1 : sc0;
     const activeFr = state.activePlayer === 1 && isPvp ? state.players[1].frameIdx : state.players[0].frameIdx;
     dom.scorecardStrip.innerHTML = activeSc.frames.map((fr, idx) => {
@@ -1137,7 +1153,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 11. 3D BOWLING ALLEY RENDER LOOP (60 FPS)
+  // 11. 3D BOWLING ALLEY RENDERER (288-FRAME ATLASES + FULL INTERIOR + REFLECTIONS)
   // --------------------------------------------------------------------------
   function drawPoly(pts, fill, stroke = null, lw = 1) {
     ctx.beginPath();
@@ -1146,6 +1162,51 @@
     ctx.closePath();
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+
+  function drawPinFromAtlas(pin, x, y, sz, isReflection = false) {
+    if (!spriteReady('pin_atlas')) return;
+    const tiltIdx = clamp(Math.round((pin.tilt / 1.82) * (PIN_ATLAS.tilts - 1)), 0, PIN_ATLAS.tilts - 1);
+    const normAz = ((pin.fallAz % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const dirIdx = Math.round((normAz / (Math.PI * 2)) * PIN_ATLAS.dirs) % PIN_ATLAS.dirs;
+    const sx = tiltIdx * PIN_ATLAS.cell;
+    const sy = dirIdx * PIN_ATLAS.cell;
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (isReflection) {
+      ctx.scale(1, -0.58);
+      ctx.globalAlpha = (THEMES[state.theme] || THEMES.maple).reflAlpha;
+    }
+    ctx.drawImage(
+      SPRITES.pin_atlas,
+      sx, sy, PIN_ATLAS.cell, PIN_ATLAS.cell,
+      -sz * 0.5, -sz * 0.88, sz, sz
+    );
+    ctx.restore();
+  }
+
+  function drawBallFromAtlas(ballKey, b, x, y, sz, isReflection = false) {
+    if (!spriteReady(ballKey)) return;
+    const normP = ((b.pitchRad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const normY = ((b.yawRad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const row = Math.floor((normP / (Math.PI * 2)) * BALL_ATLAS.rows) % BALL_ATLAS.rows;
+    const col = Math.floor((normY / (Math.PI * 2)) * BALL_ATLAS.cols) % BALL_ATLAS.cols;
+    const sx = col * BALL_ATLAS.cell;
+    const sy = row * BALL_ATLAS.cell;
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (isReflection) {
+      ctx.scale(1, -0.52);
+      ctx.globalAlpha = (THEMES[state.theme] || THEMES.maple).reflAlpha;
+    }
+    ctx.drawImage(
+      SPRITES[ballKey],
+      sx, sy, BALL_ATLAS.cell, BALL_ATLAS.cell,
+      -sz * 0.5, -sz * 0.5, sz, sz
+    );
+    ctx.restore();
   }
 
   function renderAlley() {
@@ -1158,229 +1219,248 @@
     }
 
     const th = THEMES[state.theme] || THEMES.maple;
-    const farY = project3D(0, 0, LANE.length).y;
 
-    // 1. Alley Backdrop Wall & Ceiling Glow
-    const bg = ctx.createLinearGradient(0, 0, 0, CH);
-    bg.addColorStop(0, th.bgTop);
-    bg.addColorStop(0.45, th.bgMid);
-    bg.addColorStop(1, '#050811');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, CW, CH);
+    // 1. FULL ARCHITECTURAL BOWLING CENTER INTERIOR BACKDROP (Scales subtly with Follow-Cam!)
+    const camZoomFactor = 1.0 + clamp((state.cam.z + 2.45) / 14.0, 0, 0.72);
+    if (spriteReady(th.bgKey)) {
+      const bgIm = SPRITES[th.bgKey];
+      const coverScale = Math.max(CW / bgIm.naturalWidth, CH / bgIm.naturalHeight) * camZoomFactor;
+      const dw = bgIm.naturalWidth * coverScale;
+      const dh = bgIm.naturalHeight * coverScale;
+      const dx = CW * 0.5 - dw * 0.5 - state.cam.x * 120;
+      const dy = HOR_Y - dh * 0.52;
+      ctx.drawImage(bgIm, dx, dy, dw, dh);
+    } else {
+      ctx.fillStyle = '#0a0f1c';
+      ctx.fillRect(0, 0, CW, CH);
+    }
 
-    // 2. Overhead OmniBeat Lanes LED Marquee above the Pin Deck!
-    const mL = project3D(-LANE.gutterOuter * 1.18, 1.48, LANE.length);
-    const mR = project3D( LANE.gutterOuter * 1.18, 1.48, LANE.length);
-    const mW = mR.x - mL.x;
-    const mH = Math.max(28, mW * 0.175);
-    const mY = Math.max(8, mL.y - mH * 0.65);
+    // 2. Pin Deck Dark Hood + Illuminated OmniBeat LANES Pinsetter Masking Unit!
+    const nearZ = Math.max(-1.0, state.cam.z + 0.65);
+    const hoodL = project3D(-LANE.gutterOuter, 0, LANE.deckEndZ);
+    const hoodR = project3D( LANE.gutterOuter, 0, LANE.deckEndZ);
+    const maskTop = project3D(-LANE.gutterOuter * 1.08, 1.38, LANE.deckEndZ);
+    const maskTopR = project3D(LANE.gutterOuter * 1.08, 1.38, LANE.deckEndZ);
+    const maskH = Math.max(26, (maskTopR.x - maskTop.x) * 0.21);
 
-    // Pin deck dark recess hood beneath marquee
-    const hoodL = project3D(-LANE.gutterOuter, 0, LANE.length);
-    const hoodR = project3D( LANE.gutterOuter, 0, LANE.length);
-    ctx.fillStyle = '#080c16';
-    ctx.fillRect(hoodL.x, mY + mH - 2, hoodR.x - hoodL.x, Math.max(20, hoodL.y - (mY + mH) + 8));
-    ctx.strokeStyle = th.railGlow;
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(hoodL.x, mY + mH - 2, hoodR.x - hoodL.x, Math.max(20, hoodL.y - (mY + mH) + 4));
-    ctx.globalAlpha = 1;
+    // Pin pit recessed black interior
+    ctx.fillStyle = '#070a12';
+    ctx.fillRect(hoodL.x, maskTop.y + maskH * 0.7, hoodR.x - hoodL.x, Math.max(24, hoodL.y - (maskTop.y + maskH * 0.7) + 4));
 
+    // Illuminated OmniBeat LANES Marquee Header
     if (spriteReady('ad_alley')) {
       ctx.save();
       ctx.shadowColor = th.railGlow;
-      ctx.shadowBlur = 14;
-      ctx.drawImage(SPRITES.ad_alley, mL.x, mY, mW, mH);
+      ctx.shadowBlur = 16;
+      ctx.drawImage(SPRITES.ad_alley, maskTop.x, maskTop.y - maskH * 0.25, maskTopR.x - maskTop.x, maskH);
       ctx.restore();
     }
 
-    // 3. Perspective Gutters (Left & Right) + Neon Bumper Rails!
-    const gL_F = project3D(-LANE.gutterOuter, 0, LANE.length);
-    const gL_N = project3D(-LANE.gutterOuter, 0, -1.5);
-    const lL_F = project3D(-LANE.halfW, 0, LANE.length);
-    const lL_N = project3D(-LANE.halfW, 0, -1.5);
-    const lR_F = project3D( LANE.halfW, 0, LANE.length);
-    const lR_N = project3D( LANE.halfW, 0, -1.5);
-    const gR_F = project3D( LANE.gutterOuter, 0, LANE.length);
-    const gR_N = project3D( LANE.gutterOuter, 0, -1.5);
+    // 3. Perspective Gutters + Glowing Neon Channel Rails
+    const gL_F = project3D(-LANE.gutterOuter, 0, LANE.deckEndZ);
+    const gL_N = project3D(-LANE.gutterOuter, 0, nearZ);
+    const lL_F = project3D(-LANE.halfW, 0, LANE.deckEndZ);
+    const lL_N = project3D(-LANE.halfW, 0, nearZ);
+    const lR_F = project3D( LANE.halfW, 0, LANE.deckEndZ);
+    const lR_N = project3D( LANE.halfW, 0, nearZ);
+    const gR_F = project3D( LANE.gutterOuter, 0, LANE.deckEndZ);
+    const gR_N = project3D( LANE.gutterOuter, 0, nearZ);
 
     drawPoly([gL_F, lL_F, lL_N, gL_N], th.gutterCol);
     drawPoly([lR_F, gR_F, gR_N, lR_N], th.gutterCol);
 
-    // Glowing Neon Alley Side Rails
     ctx.save();
     ctx.strokeStyle = th.railGlow;
     ctx.shadowColor = th.railGlow;
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 2.4;
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 2.6;
     ctx.beginPath(); ctx.moveTo(gL_F.x, gL_F.y); ctx.lineTo(gL_N.x, gL_N.y); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(gR_F.x, gR_F.y); ctx.lineTo(gR_N.x, gR_N.y); ctx.stroke();
     ctx.restore();
 
-    // 4. Main Varnished Maple Bowling Lane Surface
+    // 4. Varnished Maple Bowling Lane Surface + Overhead Ceiling Light Specular Reflections!
     const laneGrad = ctx.createLinearGradient(0, lL_F.y, 0, CH);
     laneGrad.addColorStop(0, th.laneB);
-    laneGrad.addColorStop(0.5, th.laneA);
+    laneGrad.addColorStop(0.45, th.laneA);
     laneGrad.addColorStop(1, th.laneB);
-    drawPoly([lL_F, lR_F, lR_N, lL_N], laneGrad, 'rgba(255, 240, 200, 0.35)', 1.5);
+    drawPoly([lL_F, lR_F, lR_N, lL_N], laneGrad, 'rgba(255, 240, 200, 0.40)', 1.5);
 
-    // Clipped wood plank grain + oil-sheen highlight down the center!
     ctx.save();
     drawPoly([lL_F, lR_F, lR_N, lL_N], null);
     ctx.clip();
     if (spriteReady('lane_maple')) {
       ctx.globalAlpha = th.texAlpha;
-      ctx.drawImage(SPRITES.lane_maple, lL_N.x, lL_F.y, lR_N.x - lL_N.x, CH - lL_F.y);
+      ctx.drawImage(SPRITES.lane_maple, Math.min(lL_N.x, lL_F.x), lL_F.y, Math.max(lR_N.x, lR_F.x) - Math.min(lL_N.x, lL_F.x), CH - lL_F.y);
       ctx.globalAlpha = 1;
     }
-    // Perspective lane boards
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+    // Individual varnished maple boards converging in 3D perspective
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
     ctx.lineWidth = 1;
-    for (let k = -5; k <= 5; k++) {
-      const bx = (k / 6) * LANE.halfW;
-      const a = project3D(bx, 0, LANE.length), c = project3D(bx, 0, -1.5);
+    for (let k = -6; k <= 6; k++) {
+      const bx = (k / 7) * LANE.halfW;
+      const a = project3D(bx, 0, LANE.deckEndZ), c = project3D(bx, 0, nearZ);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
     }
-    // Glossy overhead lane oil reflection!
-    const oilGrad = ctx.createLinearGradient(CW * 0.35, lL_F.y, CW * 0.65, CH);
-    oilGrad.addColorStop(0, 'rgba(255, 250, 235, 0.16)');
-    oilGrad.addColorStop(0.5, 'rgba(255, 250, 235, 0.04)');
-    oilGrad.addColorStop(1, 'rgba(255, 250, 235, 0.12)');
-    ctx.fillStyle = oilGrad;
-    ctx.fillRect(0, lL_F.y, CW, CH - lL_F.y);
-    ctx.restore();
+    // Subtle oil-pattern zone sheen transition at 38ft (z = oilEndZ)!
+    const oilLineL = project3D(-LANE.halfW, 0, LANE.oilEndZ);
+    const oilLineR = project3D( LANE.halfW, 0, LANE.oilEndZ);
+    const sheenG = ctx.createLinearGradient(0, oilLineL.y, 0, CH);
+    sheenG.addColorStop(0, 'rgba(255, 252, 238, 0.04)');
+    sheenG.addColorStop(0.35, 'rgba(255, 252, 238, 0.15)');
+    sheenG.addColorStop(1, 'rgba(255, 252, 238, 0.06)');
+    ctx.fillStyle = sheenG;
+    ctx.fillRect(0, oilLineL.y, CW, CH - oilLineL.y);
 
-    // 5. Foul Line & Official 7 Target Arrows on the Lane
-    const fL = project3D(-LANE.halfW, 0, 1.35), fR = project3D(LANE.halfW, 0, 1.35);
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(fL.x, fL.y); ctx.lineTo(fR.x, fR.y); ctx.stroke();
-
-    ctx.fillStyle = th.arrowCol;
-    for (let i = -3; i <= 3; i++) {
-      const ax = i * 0.135;
-      const az = 5.4 + (3 - Math.abs(i)) * 0.45;
-      const tip = project3D(ax, 0, az + 0.55);
-      const bl = project3D(ax - 0.032, 0, az);
-      const br = project3D(ax + 0.032, 0, az);
-      drawPoly([tip, bl, br], th.arrowCol);
+    // Twin overhead fluorescent tube reflections gliding down the glossy wood!
+    for (const rx of [-0.24, 0.24]) {
+      const r0 = project3D(rx, 0, LANE.deckEndZ), r1 = project3D(rx, 0, nearZ);
+      ctx.strokeStyle = 'rgba(255, 252, 244, 0.14)';
+      ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(r0.x, r0.y); ctx.lineTo(r1.x, r1.y); ctx.stroke();
     }
 
-    // 6. Interactive Curved Aim Guide (during aim / drag-flick!)
+    // 5. Real Mirrored Glossy Floor Reflections of Pins & Ball directly inside clipped maple surface!
+    const b = state.ball;
+    const activeBallKey = state.activePlayer === 1 ? 'ball_crimson' : BALL_SKINS[state.ballSkinIdx].key;
+    for (const pin of state.pins) {
+      if (pin.removed || pin.y > 0.35) continue;
+      const gP = project3D(pin.x, 0, pin.z);
+      drawPinFromAtlas(pin, gP.x, gP.y + 2, gP.scale * 0.44, true);
+    }
+    if (!b.inGutter && b.z < LANE.deckEndZ) {
+      const bG = project3D(b.x, 0, b.z);
+      drawBallFromAtlas(activeBallKey, b, bG.x, bG.y + bG.scale * LANE.ballR * 0.72, bG.scale * LANE.ballR * 2.1, true);
+    }
+    ctx.restore();
+
+    // 6. Foul Line & Official 7 Target Arrows
+    if (1.25 > state.cam.z + 0.5) {
+      const fL = project3D(-LANE.halfW, 0, 1.25), fR = project3D(LANE.halfW, 0, 1.25);
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.72)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(fL.x, fL.y); ctx.lineTo(fR.x, fR.y); ctx.stroke();
+    }
+    for (let i = -3; i <= 3; i++) {
+      const ax = i * 0.14;
+      const az = 4.6 + (3 - Math.abs(i)) * 0.38;
+      if (az <= state.cam.z + 0.6) continue;
+      drawPoly([
+        project3D(ax, 0, az + 0.46),
+        project3D(ax - 0.032, 0, az),
+        project3D(ax + 0.032, 0, az)
+      ], th.arrowCol);
+    }
+
+    // 7. Interactive Oil-Break Curved Trajectory Preview (shows exact hook bite past oil line!)
     if (state.showGuide && state.phase === 'aim' && !state.matchOver) {
-      const b = state.ball;
       const pvVx = state.drag.active ? state.drag.aimPreviewVx : 0;
       const pvSp = state.drag.active ? state.drag.aimPreviewSpin : 0;
+      const estVz = state.drag.active ? state.drag.aimPreviewSpeed : 11.8;
       ctx.save();
-      ctx.strokeStyle = state.drag.active ? '#38e8ff' : 'rgba(248, 222, 157, 0.58)';
-      ctx.lineWidth = state.drag.active ? 3.2 : 2.0;
-      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = state.drag.active ? '#38e8ff' : 'rgba(248, 222, 157, 0.64)';
+      ctx.lineWidth = state.drag.active ? 3.4 : 2.2;
+      ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      const steps = 16;
-      const estVz = 14.2;
-      for (let i = 0; i <= steps; i++) {
-        const z = b.z + (LANE.headPinZ - b.z) * (i / steps);
-        const t = (z - b.z) / estVz;
-        const x = clamp(b.x + pvVx * t + 0.30 * pvSp * t * t, -LANE.halfW + 0.04, LANE.halfW - 0.04);
-        const pt = project3D(x, 0.02, z);
+      let simX = b.x, simVx = pvVx, simZ = b.z;
+      const stepT = 0.055;
+      for (let i = 0; i <= 26; i++) {
+        const pt = project3D(clamp(simX, -LANE.halfW + 0.04, LANE.halfW - 0.04), 0.02, simZ);
         if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+        if (simZ >= LANE.headPinZ) break;
+        const hookM = simZ >= LANE.oilEndZ ? 1.45 : 0.20;
+        simVx += pvSp * hookM * stepT;
+        simX += simVx * stepT;
+        simZ += estVz * stepT;
       }
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
     }
 
-    // 7. Rolling Ball Energy Trail
-    const b = state.ball;
+    // 8. Glowing Motion Trail behind rolling ball
     if (b.trail.length > 1) {
       for (let i = 0; i < b.trail.length; i++) {
         const tp = b.trail[i];
+        if (tp.z <= state.cam.z + 0.5) continue;
         const frac = (i + 1) / b.trail.length;
         const sp = project3D(tp.x, 0.02, tp.z);
-        const r = sp.scale * LANE.ballR * (0.35 + frac * 0.60);
+        const r = sp.scale * LANE.ballR * (0.35 + frac * 0.62);
         ctx.save();
-        ctx.fillStyle = `rgba(56, 232, 255, ${(frac * 0.28).toFixed(3)})`;
+        ctx.fillStyle = `rgba(56, 232, 255, ${(frac * 0.24).toFixed(3)})`;
         ctx.beginPath();
-        ctx.ellipse(sp.x, sp.y, r, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.ellipse(sp.x, sp.y, r, r * 0.38, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     }
 
-    // 8. Depth-Sorted 3D Sprites (Back Z -> Front Z: 10 Pins + Bowling Ball!)
+    // 9. Depth-Sorted 288-Frame 3D PBR Sprites (10 Pins + 3D Rolling Ball!)
     const drawList = [];
     for (const pin of state.pins) {
-      if (!pin.removed) drawList.push({ kind: 'pin', z: pin.z, ref: pin });
+      if (!pin.removed && pin.z > state.cam.z + 0.6) drawList.push({ kind: 'pin', z: pin.z, ref: pin });
     }
-    if (b.z < LANE.length + 0.85) {
+    if (b.z < LANE.deckEndZ + 0.5 && b.z > state.cam.z + 0.55) {
       drawList.push({ kind: 'ball', z: b.z, ref: b });
     }
     drawList.sort((a, bItem) => bItem.z - a.z);
-
-    const activeBallKey = state.activePlayer === 1 ? 'ball_crimson' : BALL_SKINS[state.ballSkinIdx].key;
 
     for (const item of drawList) {
       if (item.kind === 'pin') {
         const pin = item.ref;
         const gP = project3D(pin.x, 0, pin.z);
         const aP = project3D(pin.x, pin.y, pin.z);
-        const pinH = gP.scale * 0.44;
-        const pinW = pinH * 0.52;
-
-        // Ground shadow
+        const sz = aP.scale * 0.45;
+        // Soft ambient occlusion ground shadow
         ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
         ctx.beginPath();
-        ctx.ellipse(gP.x, gP.y + 1, pinW * 0.42, pinW * 0.16, 0, 0, Math.PI * 2);
+        ctx.ellipse(gP.x, gP.y + 1, sz * 0.22, sz * 0.08, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-
-        if (Math.abs(pin.tilt) > 0.55 && spriteReady('pin_fall')) {
-          const sz = pinH * 0.92;
-          ctx.save();
-          ctx.translate(aP.x, aP.y - sz * 0.32);
-          ctx.rotate(pin.rot + (pin.tilt < 0 ? Math.PI : 0));
-          ctx.drawImage(SPRITES.pin_fall, -sz * 0.5, -sz * 0.5, sz, sz);
-          ctx.restore();
-        } else if (spriteReady('pin_stand')) {
-          ctx.save();
-          ctx.translate(aP.x, aP.y);
-          ctx.rotate(pin.tilt * 0.85);
-          ctx.drawImage(SPRITES.pin_stand, -pinW * 0.5, -pinH * 0.95, pinW, pinH);
-          ctx.restore();
-        }
+        drawPinFromAtlas(pin, aP.x, aP.y, sz, false);
       } else {
         const gP = project3D(b.x, 0, b.z);
         const aP = project3D(b.x, b.y, b.z);
-        const sz = aP.scale * LANE.ballR * 2.15;
-
-        // Soft cast shadow on maple lane
+        const sz = aP.scale * LANE.ballR * 2.18;
         ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
         ctx.beginPath();
-        ctx.ellipse(gP.x + 2, gP.y + 3, sz * 0.46, sz * 0.20, 0, 0, Math.PI * 2);
+        ctx.ellipse(gP.x + 2, gP.y + 3, sz * 0.46, sz * 0.19, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-
-        if (spriteReady(activeBallKey)) {
-          ctx.save();
-          ctx.translate(aP.x, aP.y);
-          ctx.rotate(b.rotAngle * (b.spin >= 0 ? 1 : -1) * 0.35 + b.rotAngle * 0.25);
-          ctx.drawImage(SPRITES[activeBallKey], -sz * 0.5, -sz * 0.5, sz, sz);
-          ctx.restore();
-        }
+        drawBallFromAtlas(activeBallKey, b, aP.x, aP.y, sz, false);
       }
     }
 
-    // 9. Strike / Impact Spark Particles
+    // 10. Mechanical 3D Pinsetter Sweep Bar Animation between throws!
+    if (state.phase === 'sweeping') {
+      const p = state.sweepProg;
+      const dropY = p < 0.25 ? (1.15 - (p / 0.25) * 0.95) : (p > 0.78 ? (0.20 + ((p - 0.78) / 0.22) * 0.95) : 0.20);
+      const sweepZ = p < 0.25 ? (LANE.headPinZ - 0.45) : (p < 0.78 ? (LANE.headPinZ - 0.45 + ((p - 0.25) / 0.53) * 1.65) : LANE.deckEndZ - 0.6);
+      const sL = project3D(-LANE.halfW * 1.04, dropY, sweepZ);
+      const sR = project3D( LANE.halfW * 1.04, dropY, sweepZ);
+      const barH = Math.max(8, sL.scale * 0.14);
+      const bGrad = ctx.createLinearGradient(0, sL.y - barH, 0, sL.y);
+      bGrad.addColorStop(0, '#475569');
+      bGrad.addColorStop(0.5, '#cbd5e1');
+      bGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(sL.x, sL.y - barH, sR.x - sL.x, barH);
+      ctx.strokeStyle = th.railGlow;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sL.x, sL.y - barH, sR.x - sL.x, barH);
+    }
+
+    // 11. 3D Impact Sparks
     for (const p of state.particles) {
+      if (p.z <= state.cam.z + 0.5) continue;
       const pp = project3D(p.x, p.y, p.z);
       const alpha = 1 - p.age / p.maxAge;
       ctx.save();
       ctx.fillStyle = p.color;
       ctx.globalAlpha = alpha;
       ctx.beginPath();
-      ctx.arc(pp.x, pp.y, Math.max(1.5, pp.scale * 0.025 * alpha), 0, Math.PI * 2);
+      ctx.arc(pp.x, pp.y, Math.max(1.6, pp.scale * 0.026 * alpha), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1412,8 +1492,8 @@
     state.drag.points = [{ x: pt.x, y: pt.y, t: performance.now() }];
     state.drag.aimPreviewVx = 0;
     state.drag.aimPreviewSpin = 0;
-    // Allow horizontal ball alignment immediately on touch near bottom approach!
-    if (pt.y > CH * 0.58) {
+    state.drag.aimPreviewSpeed = 11.8;
+    if (pt.y > CH * 0.56) {
       state.ball.x = screenXToLaneX(pt.x);
     }
   });
@@ -1421,25 +1501,21 @@
   canvas.addEventListener('pointermove', (e) => {
     if (!state.drag.active || e.pointerId !== state.drag.pointerId) return;
     const pt = getCanvasPos(e);
-    const now = performance.now();
-    state.drag.points.push({ x: pt.x, y: pt.y, t: now });
-    if (state.drag.points.length > 24) state.drag.points.shift();
+    state.drag.points.push({ x: pt.x, y: pt.y, t: performance.now() });
+    if (state.drag.points.length > 26) state.drag.points.shift();
 
     const first = state.drag.points[0];
-    const dy = first.y - pt.y; // Positive when swiping UPWARD toward pins!
+    const dy = first.y - pt.y;
     if (dy < 26) {
-      // Horizontal alignment mode
       state.ball.x = screenXToLaneX(pt.x);
       state.drag.aimPreviewVx = 0;
       state.drag.aimPreviewSpin = 0;
     } else {
-      // Aiming & hook curvature preview!
       const dx = pt.x - first.x;
-      state.drag.aimPreviewVx = clamp((dx / Math.max(80, CW * 0.45)) * 1.45, -1.5, 1.5);
-      // Detect mid-swipe curve for natural hook spin!
+      state.drag.aimPreviewVx = clamp((dx / Math.max(85, CW * 0.45)) * 1.45, -1.55, 1.55);
       const mid = state.drag.points[Math.floor(state.drag.points.length * 0.5)];
       const curvePx = (pt.x - mid.x) - (mid.x - first.x);
-      state.drag.aimPreviewSpin = clamp((curvePx / Math.max(60, CW * 0.35)) * 1.65, -1.25, 1.25);
+      state.drag.aimPreviewSpin = clamp((curvePx / Math.max(58, CW * 0.34)) * 2.15, -1.85, 1.85);
     }
   });
 
@@ -1450,22 +1526,21 @@
 
     const pts = state.drag.points;
     if (pts.length < 2) return;
-    const first = pts[0];
-    const last = pts[pts.length - 1];
-    const dy = first.y - last.y; // Must swipe upward to throw!
-    if (dy < 36) return;
+    const first = pts[0], last = pts[pts.length - 1];
+    const dy = first.y - last.y;
+    if (dy < 34) return;
 
     const dtSec = Math.max(0.06, (last.t - first.t) / 1000);
-    const swipeSpeed = dy / dtSec; // px/sec
-    const powerNorm = clamp((swipeSpeed - 220) / 1400, 0.15, 1.0);
-    const speedZ = 10.6 + powerNorm * 6.8; // 10.6 to 17.4 m/s!
+    const swipeSpeed = dy / dtSec;
+    const powerNorm = clamp((swipeSpeed - 200) / 1350, 0.16, 1.0);
+    const speedZ = 8.8 + powerNorm * 5.6; // 8.8 to 14.4 m/s (~18–29 km/h realistic lane transit!)
 
     const dx = last.x - first.x;
-    const vx = clamp((dx / Math.max(90, CW * 0.46)) * 1.55, -1.65, 1.65);
+    const vx = clamp((dx / Math.max(88, CW * 0.46)) * 1.45, -1.55, 1.55);
 
     const mid = pts[Math.floor(pts.length * 0.5)];
     const curvePx = (last.x - mid.x) - (mid.x - first.x);
-    const spin = clamp((curvePx / Math.max(65, CW * 0.36)) * 1.75, -1.35, 1.35);
+    const spin = clamp((curvePx / Math.max(60, CW * 0.35)) * 2.25, -1.95, 1.95);
 
     launchBall(state.ball.x, vx, speedZ, spin);
   }
@@ -1494,11 +1569,8 @@
     dom.setupModal.classList.remove('hidden');
   });
 
-  dom.btnCloseSetup.addEventListener('click', () => {
-    dom.setupModal.classList.add('hidden');
-  });
+  dom.btnCloseSetup.addEventListener('click', () => dom.setupModal.classList.add('hidden'));
 
-  // Bottom Dock Controls
   dom.btnBallSkin.addEventListener('click', () => {
     sound.playPop();
     state.ballSkinIdx = (state.ballSkinIdx + 1) % BALL_SKINS.length;
@@ -1519,20 +1591,11 @@
     showToast(`משחק ${state.totalFrames} פריימים!`, '', 1100);
   });
 
-  dom.btnRestart.addEventListener('click', () => {
-    sound.unlock();
-    startNewMatch();
-  });
+  dom.btnRestart.addEventListener('click', () => { sound.unlock(); startNewMatch(); });
 
-  // Setup Modal Selections
-  let pendingMode = state.mode;
-  let pendingDiff = state.diff;
-  let pendingTheme = state.theme;
-
+  let pendingMode = state.mode, pendingDiff = state.diff, pendingTheme = state.theme;
   function syncModalChoices() {
-    pendingMode = state.mode;
-    pendingDiff = state.diff;
-    pendingTheme = state.theme;
+    pendingMode = state.mode; pendingDiff = state.diff; pendingTheme = state.theme;
     dom.modeChoices.querySelectorAll('.choice-card').forEach(b => b.classList.toggle('selected', b.dataset.mode === pendingMode));
     dom.diffChoices.querySelectorAll('.choice-card').forEach(b => b.classList.toggle('selected', b.dataset.diff === pendingDiff));
     dom.themeChoices.querySelectorAll('.choice-card').forEach(b => b.classList.toggle('selected', b.dataset.theme === pendingTheme));
@@ -1546,14 +1609,12 @@
     dom.modeChoices.querySelectorAll('.choice-card').forEach(el => el.classList.toggle('selected', el === b));
     dom.aiConfigWrap.style.display = pendingMode === 'ai' ? 'block' : 'none';
   });
-
   dom.diffChoices.addEventListener('click', (e) => {
     const b = e.target.closest('.choice-card');
     if (!b) return;
     pendingDiff = b.dataset.diff;
     dom.diffChoices.querySelectorAll('.choice-card').forEach(el => el.classList.toggle('selected', el === b));
   });
-
   dom.themeChoices.addEventListener('click', (e) => {
     const b = e.target.closest('.choice-card');
     if (!b) return;
@@ -1563,27 +1624,19 @@
 
   dom.btnPlayNow.addEventListener('click', () => {
     sound.unlock();
-    state.mode = pendingMode;
-    state.diff = pendingDiff;
-    state.theme = pendingTheme;
+    state.mode = pendingMode; state.diff = pendingDiff; state.theme = pendingTheme;
     dom.setupModal.classList.add('hidden');
     startNewMatch();
   });
-
-  dom.btnRematch.addEventListener('click', () => {
-    sound.unlock();
-    startNewMatch();
-  });
-
+  dom.btnRematch.addEventListener('click', () => { sound.unlock(); startNewMatch(); });
   dom.btnEndMenu.addEventListener('click', () => {
     dom.endModal.classList.add('hidden');
-    syncStatsModal();
-    syncModalChoices();
+    syncStatsModal(); syncModalChoices();
     dom.setupModal.classList.remove('hidden');
   });
 
   // --------------------------------------------------------------------------
-  // 13. BOOT & 60 FPS LOOP
+  // 13. BOOT & 60 FPS RENDER LOOP
   // --------------------------------------------------------------------------
   syncStatsModal();
   syncModalChoices();
