@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-30T16:04:54Z",
+  "updatedAt": "2026-12-30T16:18:01Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -165,6 +165,21 @@
       "coverUrl": "games/sudoku-3d/cover.png",
       "playUrl": "games/sudoku-3d/index.html",
       "offlineZipUrl": "games/sudoku-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "tic-tac-toe-3d",
+      "title": "איקס עיגול 3D",
+      "titleEn": "OmniBeat Tic-Tac-Toe Pro",
+      "description": "איקס עיגול משודרג עם מצב אינסופי ללא תיקו, לוחות 3×3, 4×4 ו-5×5, 4 מנועי AI נפרדים ומצב 2 שחקנים.",
+      "descriptionEn": "Upgraded Tic-Tac-Toe featuring Endless No-Draw mode, 3×3, 4×4 & 5×5 boards, 4 dedicated AI engines & 2-Player mode.",
+      "category": "לוח 3D",
+      "version": "1.0.0",
+      "sizeMb": 0.05,
+      "orientation": "portrait",
+      "coverUrl": "games/tic-tac-toe-3d/cover.png",
+      "playUrl": "games/tic-tac-toe-3d/index.html",
+      "offlineZipUrl": "games/tic-tac-toe-3d/bundle.zip",
       "featured": true
     }
   ]
