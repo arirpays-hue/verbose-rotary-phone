@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-30T13:17:27Z",
+  "updatedAt": "2026-12-30T15:50:16Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -135,6 +135,21 @@
       "coverUrl": "games/snooker-3d/cover.png",
       "playUrl": "games/snooker-3d/index.html",
       "offlineZipUrl": "games/snooker-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "maze-3d",
+      "title": "מבוכים אינסופיים 3D",
+      "titleEn": "OmniBeat Labyrinth 3D",
+      "description": "אינסוף מבוכים חדשים שנוצרים בכל שלב, 5 רמות סיבוכיות, מצב נגד השעון, פנס חושך ומרוץ מול AI.",
+      "descriptionEn": "Endless procedurally generated mazes with 5 escalating difficulty levels, Time Attack, Torch mode & AI Race.",
+      "category": "חשיבה",
+      "version": "1.0.0",
+      "sizeMb": 0.05,
+      "orientation": "portrait",
+      "coverUrl": "games/maze-3d/cover.png",
+      "playUrl": "games/maze-3d/index.html",
+      "offlineZipUrl": "games/maze-3d/bundle.zip",
       "featured": true
     }
   ]
