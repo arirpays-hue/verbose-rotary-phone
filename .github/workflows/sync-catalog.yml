@@ -1,0 +1,68 @@
+name: Sync Popular External Games
+
+on:
+  workflow_dispatch:
+    inputs:
+      popular_source:
+        description: 'Choose Popular Source (or all_popular to import from all 4)'
+        required: true
+        type: choice
+        default: 'all_popular'
+        options:
+          - all_popular
+          - gamemonetize
+          - htmlgames
+          - gamepix
+          - gamedistribution
+          - custom
+      custom_feed_url:
+        description: 'Custom Feed URL (only needed if popular_source = custom)'
+        required: false
+        default: ''
+        type: string
+      limit_per_source:
+        description: 'Max games per source'
+        required: false
+        default: '15'
+        type: string
+      replace_external:
+        description: 'Replace old imported external games (keeps all your own games)'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Sync popular games into catalog.json
+        env:
+          PRESET: ${{ github.event.inputs.popular_source }}
+          CUSTOM_URL: ${{ github.event.inputs.custom_feed_url }}
+          LIMIT: ${{ github.event.inputs.limit_per_source }}
+          REPLACE_FLAG: ${{ github.event.inputs.replace_external == 'true' && '--replace-external' || '' }}
+        run: |
+          if [ "$PRESET" = "custom" ]; then
+            python3 sync_external_catalog.py --catalog catalog.json --feed "$CUSTOM_URL" --limit "$LIMIT" $REPLACE_FLAG
+          else
+            python3 sync_external_catalog.py --catalog catalog.json --preset "$PRESET" --limit "$LIMIT" $REPLACE_FLAG
+          fi
+
+      - name: Commit updated catalog.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add catalog.json
+          git diff --cached --quiet || git commit -m "Sync popular games into catalog.json"
+          git push
