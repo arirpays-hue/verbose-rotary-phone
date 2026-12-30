@@ -1,16 +1,16 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-30T13:01:58Z",
+  "updatedAt": "2026-12-30T13:17:27Z",
   "games": [
     {
       "id": "neon-pong-3d",
       "title": "פינג-פונג 3D בחדר",
       "titleEn": "Table Tennis 3D Room",
-      "description": "טניס שולחן תלת-ממדי מהיר עם הגשות ריאליסטיות, אפקטים קוליים ו-3 רמות קושי מול AI.",
-      "descriptionEn": "Fast-paced 3D table tennis with realistic serves, live sound effects & 3 AI difficulty levels.",
+      "description": "טניס שולחן תלת-ממדי מהיר עם הגשות ריאליסטיות, אפקטים קוליים ו-4 רמות קושי מול AI.",
+      "descriptionEn": "Fast-paced 3D table tennis with realistic serves, live sound effects & 4 AI difficulty levels.",
       "category": "ספורט",
-      "version": "2.3.0",
-      "sizeMb": 0.4,
+      "version": "2.4.0",
+      "sizeMb": 0.39,
       "orientation": "portrait",
       "coverUrl": "games/neon-pong-3d/cover.png",
       "playUrl": "games/neon-pong-3d/index.html",
