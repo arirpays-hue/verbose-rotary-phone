@@ -1,0 +1,63 @@
+{
+  "ball_hit": {
+    "local": "sounds/ball_hit.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/pool_ball_hit.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/woodblock_hit.ogg"
+    ],
+    "maxDur": 0.28,
+    "gain": 0.94
+  },
+  "break_scatter": {
+    "local": "sounds/break_scatter.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/pool_break.ogg",
+      "https://actions.google.com/sounds/v1/sports/bowling_pins.ogg"
+    ],
+    "maxDur": 0.95,
+    "gain": 0.92
+  },
+  "cue_strike": {
+    "local": "sounds/cue_strike.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg",
+      "https://actions.google.com/sounds/v1/impacts/wood_thud.ogg"
+    ],
+    "maxDur": 0.22,
+    "gain": 0.86
+  },
+  "cushion": {
+    "local": "sounds/cushion.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/impacts/wood_thud.ogg",
+      "https://actions.google.com/sounds/v1/impacts/stone_drop.ogg"
+    ],
+    "maxDur": 0.24,
+    "gain": 0.72
+  },
+  "pocket": {
+    "local": "sounds/pocket.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/sports/pool_ball_pocket.ogg",
+      "https://actions.google.com/sounds/v1/impacts/stone_drop.ogg"
+    ],
+    "maxDur": 0.48,
+    "gain": 0.9
+  },
+  "applause": {
+    "local": "sounds/applause.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 2.1,
+    "gain": 0.52
+  },
+  "ui_pop": {
+    "local": "sounds/ui_pop.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.58
+  }
+}

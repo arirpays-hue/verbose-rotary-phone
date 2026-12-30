@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#080d0b" />
+  <title>סנוקר 3D בחדר — OmniBeat Snooker Club</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. Vector Snooker Club Header -->
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <div class="brand-crest" aria-hidden="true">
+          <svg class="svg-ico" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5"/>
+            <circle cx="12" cy="12" r="3" fill="currentColor"/>
+            <line x1="3.5" y1="20.5" x2="9.2" y2="14.8"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">סנוקר 3D בחדר • OmniBeat Club</div>
+          <div class="brand-sub" id="topSub">מול AI טקטיקן (ELO 1450) • 6 אדומים</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btnView3d" class="pill-btn gold-outline active" title="זווית חדר 3D / מבט על">3D</button>
+        <button id="btnTheme" class="pill-btn gold-outline" title="החלף חדר">
+          <svg class="svg-ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10z"/></svg>
+          <span id="themeTopLbl">קלאסי</span>
+        </button>
+        <button id="btnSound" class="pill-btn icon" title="סאונד">
+          <svg id="soundSvg" class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M19 5a9.5 9.5 0 0 1 0 14"/>
+          </svg>
+        </button>
+        <button id="btnMenu" class="pill-btn icon gold-outline" title="הגדרות ורמת AI">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Top Opponent Card -->
+    <section class="player-card" id="topPlayerCard">
+      <div class="player-info">
+        <div class="turn-dot">
+          <svg class="svg-ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M9 11h.01M15 11h.01M12 6V3"/></svg>
+        </div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span class="player-name" id="topPlayerName">AI טקטיקן</span>
+            <span class="elo-badge" id="topEloBadge">ELO 1450</span>
+          </div>
+          <div class="player-status" id="topPlayerStatus">ממתין לתורו ליד השולחן</div>
+        </div>
+      </div>
+      <div class="score-cluster">
+        <span class="delta-pill" id="topDelta">+7</span>
+        <span class="score-num" id="topScore">0</span>
+      </div>
+    </section>
+
+    <!-- 3. Target Ball + Live Advantage + Break Strip -->
+    <div class="hud-strip">
+      <div class="target-pill">
+        <span class="ball-swatch" id="targetSwatch" style="background:#dc2626"></span>
+        <span id="targetLabel">מטרה: אדום (1)</span>
+      </div>
+      <div class="eval-bar" dir="ltr">
+        <div class="eval-p1-fill" id="evalP1Fill"></div>
+      </div>
+      <span class="break-badge" id="breakBadge">ברייק: 0</span>
+    </div>
+
+    <!-- 4. 3D Snooker Club Room Canvas Stage -->
+    <main class="room-stage" id="roomStage">
+      <canvas id="snookerCanvas"></canvas>
+
+      <!-- Tactile Cue Power Pull-Back Rail -->
+      <div class="power-rail" id="powerRail" title="משוך למטה ושחרר לחבטה">
+        <div class="power-track" id="powerTrack">
+          <div class="power-fill" id="powerFill"></div>
+          <div class="power-knob" id="powerKnob"></div>
+        </div>
+        <span class="power-lbl" id="powerLbl">כוח</span>
+      </div>
+
+      <!-- Cue-Ball Spin / English Selector Popover -->
+      <div class="spin-popover hidden" id="spinPopover">
+        <div class="spin-title">נקודת פגיעה (סיבוב)</div>
+        <div class="spin-pad" id="spinPad">
+          <div class="spin-cross-h"></div>
+          <div class="spin-cross-v"></div>
+          <div class="spin-dot" id="spinDot"></div>
+        </div>
+        <button class="spin-reset" id="btnSpinReset">מרכז (ללא סיבוב)</button>
+      </div>
+
+      <div class="stage-toast" id="stageToast">התור שלך!</div>
+    </main>
+
+    <!-- 5. Bottom Player Card -->
+    <section class="player-card active-turn" id="botPlayerCard">
+      <div class="player-info">
+        <div class="turn-dot">
+          <svg class="svg-ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        </div>
+        <div class="player-meta">
+          <div class="player-name-row">
+            <span class="player-name" id="botPlayerName">אתה</span>
+            <span class="elo-badge em" id="redsLeftBadge">6 אדומים</span>
+          </div>
+          <div class="player-status" id="botPlayerStatus">כוון עם האצבע ומשוך את מד הכוח לחבטה</div>
+        </div>
+      </div>
+      <div class="score-cluster">
+        <span class="delta-pill" id="botDelta">+1</span>
+        <span class="score-num gold" id="botScore">0</span>
+      </div>
+    </section>
+
+    <!-- 6. Vector Bottom Action Dock -->
+    <nav class="bottom-dock">
+      <button id="btnSpin" class="dock-btn">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+        </span>
+        <span class="lbl" id="spinBtnLbl">סיבוב</span>
+      </button>
+      <button id="btnFineAim" class="dock-btn">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+        </span>
+        <span class="lbl">דיוק עדין</span>
+      </button>
+      <button id="btnGuide" class="dock-btn active">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="20" x2="14" y2="10"/><circle cx="16.5" cy="7.5" r="3"/><line x1="18.8" y1="5.2" x2="21" y2="3"/></svg>
+        </span>
+        <span class="lbl">קו כיוון</span>
+      </button>
+      <button id="btnRestart" class="dock-btn">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </span>
+        <span class="lbl">משחק חדש</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Setup Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title-wrap">
+          <svg class="svg-ico" style="width:22px;height:22px;color:var(--gold-bright)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+          <div class="modal-title">סנוקר 3D בחדר • OmniBeat Club</div>
+        </div>
+        <button id="btnCloseSetup" class="pill-btn icon" aria-label="סגור">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-desc">
+        חדר סנוקר תלת-ממדי חי עם שעון מחוגים אמיתי על הקיר, חלון שמיים המשתנה לפי השעה, נברשות מתנדנדות, 176 פריימי כדורים מרונדרים, צלילים אמיתיים ו-4 מנועי AI נפרדים.
+      </div>
+
+      <div class="sec-lbl">מצב משחק</div>
+      <div class="grid-2" id="modeChoices">
+        <button class="choice-card selected" data-mode="ai">
+          <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M9 11h.01M15 11h.01M9 15h6M12 6V3"/></svg></span>
+          <span class="ttl">מול מנוע AI</span>
+          <span class="sub">4 מנועים נפרדים</span>
+        </button>
+        <button class="choice-card" data-mode="pvp">
+          <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a5 5 0 0 1 7 0"/></svg></span>
+          <span class="ttl">2 שחקנים</span>
+          <span class="sub">תור אחר תור</span>
+        </button>
+      </div>
+
+      <div id="aiConfigWrap">
+        <div class="sec-lbl">בחר מנוע AI (מנוע ייעודי לכל רמה)</div>
+        <div class="grid-2" id="diffChoices">
+          <button class="choice-card" data-diff="novice">
+            <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M12 10C12 6 15 4 19 4c0 4-2 7-7 6z"/></svg></span>
+            <span class="ttl">קל • מתחיל</span>
+            <span class="sub">מכות פשוטות • ELO 850</span>
+          </button>
+          <button class="choice-card selected" data-diff="tactical">
+            <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></span>
+            <span class="ttl">בינוני • טקטיקן</span>
+            <span class="sub">זוויות + הגנה • ELO 1450</span>
+          </button>
+          <button class="choice-card" data-diff="master">
+            <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18h18l-2-10-4.5 4L12 5l-2.5 7L5 8l-2 10z"/></svg></span>
+            <span class="ttl">קשה • אמן</span>
+            <span class="sub">בניית ברייק + ספין • 2050</span>
+          </button>
+          <button class="choice-card" data-diff="grandmaster">
+            <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+            <span class="ttl">מאסטר • אלוף קרוסיבל</span>
+            <span class="sub">סנוקרים + בנקים • 2550</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sec-lbl">מספר כדורים אדומים</div>
+      <div class="grid-3" id="rackChoices">
+        <button class="choice-card selected" data-reds="6">
+          <span class="ttl">6 אדומים</span>
+          <span class="sub">מהיר ומרתק</span>
+        </button>
+        <button class="choice-card" data-reds="10">
+          <span class="ttl">10 אדומים</span>
+          <span class="sub">מועדון קלאסי</span>
+        </button>
+        <button class="choice-card" data-reds="15">
+          <span class="ttl">15 אדומים</span>
+          <span class="sub">קרוסיבל רשמי</span>
+        </button>
+      </div>
+
+      <div class="sec-lbl">עיצוב חדר המועדון</div>
+      <div class="grid-3" id="themeChoices">
+        <button class="choice-card selected" data-theme="classic">
+          <span class="ttl">מועדון בריטי</span>
+          <span class="sub">מהגוני ואמרלד</span>
+        </button>
+        <button class="choice-card" data-theme="royal">
+          <span class="ttl">רויאל בורדו</span>
+          <span class="sub">VIP וזהב</span>
+        </button>
+        <button class="choice-card" data-theme="midnight">
+          <span class="ttl">מידנייט לאונג׳</span>
+          <span class="sub">לילה וציאן</span>
+        </button>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-box"><div class="stat-val" id="statHighBreak">0</div><div class="stat-lbl">שיא ברייק</div></div>
+        <div class="stat-box"><div class="stat-val" id="statWins">0</div><div class="stat-lbl">ניצחונות</div></div>
+        <div class="stat-box"><div class="stat-val" id="statPots">0</div><div class="stat-lbl">הכנסות</div></div>
+      </div>
+
+      <button id="btnPlayNow" class="cta-primary">
+        <svg class="svg-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span>התחל פריים עכשיו</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Frame Over Modal -->
+  <div class="modal-backdrop hidden" id="endModal">
+    <div class="modal-card">
+      <div class="result-hero">
+        <div class="result-badge-wrap">
+          <svg class="svg-ico" style="width:30px;height:30px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
+        </div>
+        <div class="result-title" id="endTitle">ניצחון בפריים!</div>
+        <div class="modal-desc" id="endSub">משחק נקי ושליטה מרשימה בכיסים!</div>
+      </div>
+      <div class="result-score-big">
+        <div class="res-side">
+          <div class="res-num" id="endP1Num" style="color:var(--gold-bright)">78</div>
+          <div class="res-lbl" id="endP1Lbl">אתה</div>
+        </div>
+        <div style="font-size:22px;font-weight:900;color:var(--emerald)">:</div>
+        <div class="res-side">
+          <div class="res-num" id="endP2Num">34</div>
+          <div class="res-lbl" id="endP2Lbl">AI</div>
+        </div>
+      </div>
+      <div class="stats-strip">
+        <div class="stat-box"><div class="stat-val" id="endBestBreak">0</div><div class="stat-lbl">שיא ברייק במשחק</div></div>
+        <div class="stat-box"><div class="stat-val" id="endPots">0</div><div class="stat-lbl">כדורים שהכנסת</div></div>
+        <div class="stat-box"><div class="stat-val" id="endFouls">0</div><div class="stat-lbl">עבירות יריב</div></div>
+      </div>
+      <button id="btnRematch" class="cta-primary">
+        <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        <span>פריים נוסף</span>
+      </button>
+      <button id="btnEndMenu" class="cta-secondary">שנה מנוע AI / חדר</button>
+    </div>
+  </div>
+
+  <script src="snooker3d.js?v=1.0.0"></script>
+</body>
+</html>
