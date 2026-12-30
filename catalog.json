@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-30T16:18:01Z",
+  "updatedAt": "2026-12-30T16:41:25Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -180,6 +180,21 @@
       "coverUrl": "games/tic-tac-toe-3d/cover.png",
       "playUrl": "games/tic-tac-toe-3d/index.html",
       "offlineZipUrl": "games/tic-tac-toe-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "archery-3d",
+      "title": "קליעה למטרה 3D",
+      "titleEn": "OmniBeat Archery Pro 3D",
+      "description": "אינסוף מגרשי קליעה חדשים ב-4 עולמות שונים, רוח משתנה, מטרות נעות, בלוני בונוס ודו-קרב מול 4 רמות AI.",
+      "descriptionEn": "Endless procedural archery ranges across 4 worlds with live wind, moving targets, bonus balloons & 4 AI archers.",
+      "category": "ספורט",
+      "version": "1.0.0",
+      "sizeMb": 0.32,
+      "orientation": "portrait",
+      "coverUrl": "games/archery-3d/cover.png",
+      "playUrl": "games/archery-3d/index.html",
+      "offlineZipUrl": "games/archery-3d/bundle.zip",
       "featured": true
     }
   ]
