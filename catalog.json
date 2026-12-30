@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-30T12:04:03Z",
+  "updatedAt": "2026-12-30T12:06:54Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -109,9 +109,9 @@
     },
     {
       "id": "sling-puck-3d",
-      "title": "צליפת דיסקיות 3D",
+      "title": "סלינג-פאק 3D",
       "titleEn": "Sling Puck 3D",
-      "description": "צליפת דיסקיות מהירה בתלת-ממד עם מתיחת גומייה פיזיקלית, התנגשויות דיסקיות ריאליסטיות, סאונד חי, מנועי AI נפרדים ומצב 2 שחקנים.",
+      "description": "משחק סלינג-פאק מהיר בתלת-ממד עם מתיחת גומייה פיזיקלית, התנגשויות דיסקיות ריאליסטיות, סאונד חי, מנועי AI נפרדים ומצב 2 שחקנים.",
       "descriptionEn": "Fast-paced 3D Sling Puck with elastic sling physics, realistic puck collisions, live audio, dedicated AI engines & 2-Player mode.",
       "category": "ספורט",
       "version": "1.0.0",
