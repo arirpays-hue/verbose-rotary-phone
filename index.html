@@ -86,7 +86,6 @@
     </div>
   </div>
   <div class="actions">
-    <button class="btn" id="copyCatalogBtn">העתק קישור לאפליקציה</button>
     <a class="btn primary" href="admin.html">התחברות מנהל והעלאה</a>
   </div>
 </header>
@@ -124,11 +123,6 @@ function showToast(msg) {
   t.textContent = msg; t.style.display = 'block';
   clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 2800);
 }
-
-document.getElementById('copyCatalogBtn').addEventListener('click', () => {
-  const url = new URL('catalog.json', window.location.href).href;
-  navigator.clipboard.writeText(url).then(() => showToast('הקישור הועתק! הדבק אותו במקורות המשחקים באפליקציה.'));
-});
 
 document.getElementById('closePlayer').addEventListener('click', () => {
   playerFrame.src = 'about:blank';
@@ -193,7 +187,7 @@ fetch('catalog.json?t=' + Date.now())
     renderCats();
     renderGames();
   })
-  .catch(() => { emptyState.textContent = 'לא ניתן לטעון את catalog.json כרגע.'; emptyState.style.display = 'block'; });
+  .catch(() => { emptyState.textContent = 'לא ניתן לטעון את רשימת המשחקים כרגע.'; emptyState.style.display = 'block'; });
 </script>
 </body>
 </html>
