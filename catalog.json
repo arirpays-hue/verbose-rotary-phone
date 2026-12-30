@@ -1,6 +1,6 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-30T12:06:54Z",
+  "updatedAt": "2026-12-30T12:38:35Z",
   "games": [
     {
       "id": "neon-pong-3d",
@@ -120,6 +120,21 @@
       "coverUrl": "games/sling-puck-3d/cover.png",
       "playUrl": "games/sling-puck-3d/index.html",
       "offlineZipUrl": "games/sling-puck-3d/bundle.zip",
+      "featured": true
+    },
+    {
+      "id": "snooker-3d",
+      "title": "סנוקר 3D בחדר",
+      "titleEn": "OmniBeat Snooker Club 3D",
+      "description": "סנוקר תלת-ממדי בחדר מועדון חי עם שעון מחוגים אמיתי על הקיר, חלון שמיים המשתנה לפי השעה, לוח תוצאות ונברשות מתנדנדות, 176 פריימי כדורים מרונדרים ב-PBR, פיזיקת פולו/סקרו/סייד, צלילים אמיתיים ו-4 מנועי AI נפרדים.",
+      "descriptionEn": "3D Snooker Club Room with live real-time analog wall clock, time-of-day sky window, live wall scoreboard, swaying brass lamps, 176 raytraced 3D ball frames, follow/screw/english spin physics, real streamed SFX & 4 dedicated AI engines.",
+      "category": "ספורט",
+      "version": "1.0.0",
+      "sizeMb": 0.37,
+      "orientation": "portrait",
+      "coverUrl": "games/snooker-3d/cover.png",
+      "playUrl": "games/snooker-3d/index.html",
+      "offlineZipUrl": "games/snooker-3d/bundle.zip",
       "featured": true
     }
   ]
