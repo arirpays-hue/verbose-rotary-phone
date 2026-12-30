@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060a14" />
+  <title>מבוכים אינסופיים 3D — OmniBeat Labyrinth</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. Vector Labyrinth Header -->
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <div class="brand-crest" aria-hidden="true">
+          <svg class="svg-ico" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <path d="M3 9h10v6H7v6"/>
+            <path d="M15 3v12h6"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">מבוכים אינסופיים 3D</div>
+          <div class="brand-sub" id="topSub">אינסופי • בינוני (17×17) • ניאון סייבר</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btnZoom" class="pill-btn cyan-outline" title="תקריב / מבט על מלא">מפה</button>
+        <button id="btnTheme" class="pill-btn icon cyan-outline" title="החלף עיצוב מבוך">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
+        </button>
+        <button id="btnSound" class="pill-btn icon" title="סאונד">
+          <svg id="soundSvg" class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M19 5a9.5 9.5 0 0 1 0 14"/>
+          </svg>
+        </button>
+        <button id="btnMenu" class="pill-btn icon cyan-outline" title="הגדרות ורמת קושי">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Live Telemetry Cards -->
+    <section class="hud-grid">
+      <div class="hud-card">
+        <span class="hud-lbl">שלב נוכחי</span>
+        <span class="hud-val gold" id="stageVal">#1</span>
+        <span class="hud-sub" id="gridSizeSub">מבוך 17×17</span>
+      </div>
+      <div class="hud-card hi" style="text-align:center">
+        <span class="hud-lbl" id="timerLbl">זמן</span>
+        <span class="hud-val cyan" id="timerVal">0:00</span>
+        <span class="hud-sub" id="scoreSub">ניקוד: 0</span>
+      </div>
+      <div class="hud-card" style="text-align:left">
+        <span class="hud-lbl">צעדים</span>
+        <span class="hud-val" id="stepsVal">0</span>
+        <span class="hud-sub" id="parSub">יעד: 42</span>
+      </div>
+    </section>
+
+    <!-- 3. Status Strip (Key State, Crystals, Seed) -->
+    <div class="status-strip">
+      <span class="badge-chip key-open" id="keyChip">
+        <svg class="svg-ico" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6M15.5 7.5l3 3"/></svg>
+        <span id="keyTxt">הפורטל פתוח</span>
+      </span>
+      <span class="badge-chip gold" id="gemChip">
+        <svg class="svg-ico" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 20 10 12 22 4 10 12 2"/></svg>
+        <span id="gemTxt">0 / 4</span>
+      </span>
+      <span class="badge-chip seed" id="seedChip">#0000</span>
+    </div>
+
+    <!-- 4. 2.5D Extruded Labyrinth Canvas -->
+    <main class="maze-stage" id="mazeStage">
+      <canvas id="mazeCanvas"></canvas>
+      <div class="stage-toast" id="stageToast">החלק בכיוון הרצוי לתנועה חלקה!</div>
+    </main>
+
+    <!-- 5. Tactile Vector Directional Controls (works seamlessly alongside Swipe!) -->
+    <div class="dpad-bar">
+      <button id="btnLeft" class="dpad-btn" aria-label="שמאלה">
+        <svg class="svg-ico" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button id="btnUp" class="dpad-btn" aria-label="למעלה">
+        <svg class="svg-ico" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+      <button id="btnDown" class="dpad-btn" aria-label="למטה">
+        <svg class="svg-ico" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <button id="btnRight" class="dpad-btn" aria-label="ימינה">
+        <svg class="svg-ico" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <!-- 6. Vector Bottom Action Dock -->
+    <nav class="bottom-dock">
+      <button id="btnHint" class="dock-btn gold-tint">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        </span>
+        <span class="lbl">מצפן רמז</span>
+      </button>
+      <button id="btnTorch" class="dock-btn">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2z"/><line x1="9" y1="21" x2="15" y2="21"/></svg>
+        </span>
+        <span class="lbl" id="torchLbl">פנס חושך</span>
+      </button>
+      <button id="btnAutoSlide" class="dock-btn active">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </span>
+        <span class="lbl">גלישה חכמה</span>
+      </button>
+      <button id="btnNewMaze" class="dock-btn">
+        <span class="ico-wrap">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </span>
+        <span class="lbl">מבוך חדש</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Setup Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title-wrap">
+          <svg class="svg-ico" style="width:22px;height:22px;color:var(--cyan)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h10v6H7v6"/><path d="M15 3v12h6"/></svg>
+          <div class="modal-title">מבוכים אינסופיים 3D</div>
+        </div>
+        <button id="btnCloseSetup" class="pill-btn icon" aria-label="סגור">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-desc">
+        אינסוף מבוכים ייחודיים שנוצרים בכל שלב מחדש, עם 5 רמות סיבוכיות הולכות וגדלות, מפתחות, גבישי אנרגיה, מצב פנס חושך ומרוץ ראש בראש מול AI.
+      </div>
+
+      <div class="sec-lbl">מצב משחק</div>
+      <div class="grid-3" id="modeChoices">
+        <button class="choice-card selected" data-mode="endless">
+          <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg></span>
+          <span class="ttl">אינסופי</span>
+          <span class="sub">שלבים ללא סוף</span>
+        </button>
+        <button class="choice-card" data-mode="time">
+          <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span>
+          <span class="ttl">נגד השעון</span>
+          <span class="sub">מרוץ זמן ובונוסים</span>
+        </button>
+        <button class="choice-card" data-mode="ai_race">
+          <span class="c-ico"><svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M9 11h.01M15 11h.01M9 15h6M12 6V3"/></svg></span>
+          <span class="ttl">מרוץ מול AI</span>
+          <span class="sub">מי מגיע ראשון?</span>
+        </button>
+      </div>
+
+      <div class="sec-lbl">רמת קושי וסיבוכיות המבוך (5 רמות)</div>
+      <div class="grid-5" id="diffChoices">
+        <button class="choice-card" data-diff="easy">
+          <span class="ttl">קל</span>
+          <span class="sub">11×11</span>
+        </button>
+        <button class="choice-card selected" data-diff="medium">
+          <span class="ttl">בינוני</span>
+          <span class="sub">17×17</span>
+        </button>
+        <button class="choice-card" data-diff="hard">
+          <span class="ttl">קשה</span>
+          <span class="sub">23×23</span>
+        </button>
+        <button class="choice-card" data-diff="master">
+          <span class="ttl">מאסטר</span>
+          <span class="sub">31×31</span>
+        </button>
+        <button class="choice-card" data-diff="extreme">
+          <span class="ttl">אגדי</span>
+          <span class="sub">39×39</span>
+        </button>
+      </div>
+
+      <div class="sec-lbl">עיצוב המבוך</div>
+      <div class="grid-3" id="themeChoices">
+        <button class="choice-card selected" data-theme="cyber">
+          <span class="ttl">ניאון סייבר</span>
+          <span class="sub">כחול וציאן</span>
+        </button>
+        <button class="choice-card" data-theme="temple">
+          <span class="ttl">מקדש הזהב</span>
+          <span class="sub">אבן וזהב</span>
+        </button>
+        <button class="choice-card" data-theme="frost">
+          <span class="ttl">מצודת הקרח</span>
+          <span class="sub">ספיר וקרח</span>
+        </button>
+      </div>
+
+      <div class="toggle-row">
+        <span>מצב פנס חושך (ערפל מסתורין)</span>
+        <button id="btnModalTorch" class="pill-btn">כבוי</button>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-box"><div class="stat-val" id="statSolved">0</div><div class="stat-lbl">מבוכים שנפתרו</div></div>
+        <div class="stat-box"><div class="stat-val" id="statBestStage">0</div><div class="stat-lbl">שיא שלב</div></div>
+        <div class="stat-box"><div class="stat-val" id="statBestScore">0</div><div class="stat-lbl">שיא ניקוד</div></div>
+      </div>
+
+      <button id="btnPlayNow" class="cta-primary">
+        <svg class="svg-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span>היכנס למבוך עכשיו</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Stage Clear / Game Over Modal -->
+  <div class="modal-backdrop hidden" id="endModal">
+    <div class="modal-card">
+      <div class="result-hero">
+        <div class="stars-row" id="starsRow">
+          <svg class="star-svg lit" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <svg class="star-svg lit" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <svg class="star-svg lit" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </div>
+        <div class="result-title" id="endTitle">המבוך נפתר!</div>
+        <div class="modal-desc" id="endSub">הגעת אל הפורטל במהירות שיא!</div>
+      </div>
+      <div class="stats-strip">
+        <div class="stat-box"><div class="stat-val" id="endTime">0:18</div><div class="stat-lbl">זמן</div></div>
+        <div class="stat-box"><div class="stat-val" id="endSteps">44</div><div class="stat-lbl">צעדים</div></div>
+        <div class="stat-box"><div class="stat-val" id="endScore">+420</div><div class="stat-lbl">ניקוד</div></div>
+      </div>
+      <button id="btnNextStage" class="cta-primary">
+        <svg class="svg-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span id="btnNextLbl">למבוך הבא (שלב 2)</span>
+      </button>
+      <button id="btnEndMenu" class="cta-secondary">שנה רמת קושי / מצב משחק</button>
+    </div>
+  </div>
+
+  <script src="maze3d.js?v=1.0.0"></script>
+</body>
+</html>

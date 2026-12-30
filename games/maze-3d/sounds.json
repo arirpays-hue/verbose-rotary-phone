@@ -1,0 +1,52 @@
+{
+  "step": {
+    "local": "sounds/step.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.14,
+    "gain": 0.42
+  },
+  "bump": {
+    "local": "sounds/bump.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/impacts/wood_thud.ogg"
+    ],
+    "maxDur": 0.18,
+    "gain": 0.5
+  },
+  "crystal": {
+    "local": "sounds/crystal.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg",
+      "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+    ],
+    "maxDur": 0.34,
+    "gain": 0.65
+  },
+  "key_unlock": {
+    "local": "sounds/key_unlock.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/xylophone_tip_toe_scale_up.ogg"
+    ],
+    "maxDur": 0.72,
+    "gain": 0.78
+  },
+  "portal_win": {
+    "local": "sounds/portal_win.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/science_fiction/sci_fi_positive_beep.ogg",
+      "https://actions.google.com/sounds/v1/crowds/team_cheer.ogg"
+    ],
+    "maxDur": 1.35,
+    "gain": 0.74
+  },
+  "fail": {
+    "local": "sounds/fail.ogg",
+    "urls": [
+      "https://actions.google.com/sounds/v1/cartoon/boing.ogg"
+    ],
+    "maxDur": 0.45,
+    "gain": 0.62
+  }
+}

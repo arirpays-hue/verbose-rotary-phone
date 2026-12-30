@@ -1,0 +1,227 @@
+/* OmniBeat Labyrinth 3D — Infinite Procedural Maze Vector UI */
+:root {
+  --bg-top: #060a14;
+  --bg-mid: #0c1324;
+  --bg-bot: #04070e;
+  --panel: rgba(13, 20, 36, 0.88);
+  --border: rgba(56, 232, 255, 0.28);
+  --border-soft: rgba(255, 255, 255, 0.11);
+  --cyan: #38e8ff;
+  --gold: #f0ca72;
+  --gold-bright: #fbe3a5;
+  --emerald: #34d399;
+  --crimson: #f87171;
+  --violet: #a78bfa;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px));
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 18%, #162244 0%, var(--bg-mid) 46%, var(--bg-bot) 100%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Heebo", "Rubik", sans-serif;
+  touch-action: none;
+}
+
+.svg-ico { width: 18px; height: 18px; display: inline-block; flex-shrink: 0; vertical-align: middle; }
+
+.app-shell {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  padding-top: calc(7px + var(--safe-top));
+  padding-bottom: calc(9px + var(--safe-bottom));
+  padding-left: calc(10px + var(--safe-left));
+  padding-right: calc(10px + var(--safe-right));
+  max-width: 680px; margin: 0 auto; gap: 6px;
+}
+
+/* 1. Top Vector Header */
+.top-bar { display: flex; align-items: center; justify-content: space-between; gap: 7px; flex-shrink: 0; }
+.brand-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-crest {
+  width: 34px; height: 34px; border-radius: 11px;
+  background: linear-gradient(135deg, rgba(56, 232, 255, 0.22), rgba(240, 202, 114, 0.18));
+  border: 1.5px solid rgba(56, 232, 255, 0.52);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--cyan); flex-shrink: 0;
+}
+.brand-text { display: flex; flex-direction: column; min-width: 0; }
+.brand-title {
+  font-size: 16px; font-weight: 900; letter-spacing: 0.2px;
+  background: linear-gradient(90deg, #ffffff 0%, var(--cyan) 54%, var(--gold) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.brand-sub { font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+.pill-btn {
+  background: var(--panel); border: 1px solid var(--border-soft); border-radius: 12px;
+  color: var(--text); font-family: inherit; font-size: 11px; font-weight: 800;
+  height: 33px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  cursor: pointer; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.pill-btn.icon { width: 33px; padding: 0; }
+.pill-btn.cyan-outline { border-color: var(--border); color: var(--cyan); }
+.pill-btn.active { background: rgba(56, 232, 255, 0.20); border-color: var(--cyan); color: #fff; }
+.pill-btn:active { transform: scale(0.93); }
+
+/* 2. Telemetry Cards Strip */
+.hud-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex-shrink: 0;
+}
+.hud-card {
+  background: var(--panel); border: 1px solid var(--border-soft); border-radius: 14px;
+  padding: 5px 9px; display: flex; flex-direction: column; justify-content: center;
+}
+.hud-card.hi {
+  border-color: var(--border);
+  background: linear-gradient(135deg, rgba(56, 232, 255, 0.12), rgba(13, 20, 36, 0.92));
+}
+.hud-lbl { font-size: 9.5px; font-weight: 800; color: var(--muted); }
+.hud-val { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; line-height: 1.15; }
+.hud-val.cyan { color: var(--cyan); }
+.hud-val.gold { color: var(--gold-bright); }
+.hud-val.warn { color: var(--crimson); }
+.hud-sub { font-size: 9.5px; font-weight: 700; color: var(--emerald); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 3. Status Badges Strip (Key / Crystals / Seed / AI Distance) */
+.status-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; padding: 0 2px;
+}
+.badge-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(13, 20, 36, 0.90); border: 1px solid var(--border-soft);
+  border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 800; color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+.badge-chip.key-locked { border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+.badge-chip.key-open { border-color: rgba(52, 211, 153, 0.50); color: var(--emerald); }
+.badge-chip.gold { border-color: rgba(240, 202, 114, 0.42); color: var(--gold-bright); }
+.badge-chip.seed { color: var(--muted); font-family: ui-monospace, monospace; direction: ltr; }
+
+/* 4. 2.5D Extruded Labyrinth Stage */
+.maze-stage {
+  flex: 1; min-height: 0; position: relative; border-radius: 18px; overflow: hidden;
+  border: 1.5px solid rgba(56, 232, 255, 0.28);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+  background: #060a14;
+  contain: layout paint;
+}
+#mazeCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+.stage-toast {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%) scale(0.92);
+  background: rgba(8, 14, 26, 0.94); border: 1.5px solid var(--cyan); border-radius: 999px;
+  padding: 6px 16px; font-size: 13px; font-weight: 900; color: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.66); pointer-events: none;
+  opacity: 0; transition: opacity 0.18s ease, transform 0.18s ease; white-space: nowrap; z-index: 16;
+}
+.stage-toast.gold { border-color: var(--gold); color: var(--gold-bright); }
+.stage-toast.warn { border-color: var(--crimson); color: #fee2e2; }
+.stage-toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+/* 5. Compact Vector D-Pad Row (Optional Ergonomic Navigation alongside Swipe!) */
+.dpad-bar {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex-shrink: 0; direction: ltr;
+}
+.dpad-btn {
+  background: var(--panel); border: 1.5px solid var(--border-soft); border-radius: 14px;
+  height: 44px; color: var(--cyan); display: flex; align-items: center; justify-content: center;
+  cursor: pointer; touch-action: none; transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.dpad-btn:active, .dpad-btn.pressed {
+  transform: scale(0.94); background: rgba(56, 232, 255, 0.22); border-color: var(--cyan); color: #fff;
+}
+
+/* 6. Bottom Vector Tool Dock */
+.bottom-dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex-shrink: 0; }
+.dock-btn {
+  background: var(--panel); border: 1px solid var(--border-soft); border-radius: 14px;
+  padding: 6px 4px; color: var(--text); font-family: inherit;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  cursor: pointer; transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.dock-btn .ico-wrap { color: var(--cyan); display: flex; align-items: center; justify-content: center; }
+.dock-btn .lbl { font-size: 10px; font-weight: 800; color: #e2e8f0; }
+.dock-btn.active { background: rgba(56, 232, 255, 0.18); border-color: var(--cyan); }
+.dock-btn.gold-tint .ico-wrap { color: var(--gold-bright); }
+.dock-btn:active { transform: scale(0.94); }
+
+/* 7. Modals (Zero GPU blur when hidden!) */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(4, 8, 16, 0.82);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 40;
+  transition: opacity 0.2s ease;
+}
+.modal-backdrop.hidden {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.modal-card {
+  width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto;
+  background: linear-gradient(165deg, rgba(16, 24, 44, 0.98), rgba(8, 12, 24, 0.99));
+  border: 1.5px solid var(--border); border-radius: 26px; padding: 20px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76); direction: rtl;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.modal-title-wrap { display: flex; align-items: center; gap: 8px; }
+.modal-title {
+  font-size: 19px; font-weight: 900;
+  background: linear-gradient(90deg, #fff, var(--cyan), var(--gold));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.modal-desc { font-size: 12px; color: var(--muted); line-height: 1.48; margin-bottom: 10px; }
+.sec-lbl { font-size: 11px; font-weight: 800; color: var(--cyan); margin: 10px 0 6px; letter-spacing: 0.3px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.choice-card {
+  background: rgba(255, 255, 255, 0.04); border: 1.5px solid rgba(255, 255, 255, 0.10);
+  border-radius: 13px; padding: 8px 4px; color: var(--text); font-family: inherit;
+  cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: all 0.15s ease;
+}
+.choice-card .c-ico { color: var(--cyan); display: flex; align-items: center; justify-content: center; }
+.choice-card .ttl { font-size: 11.5px; font-weight: 900; }
+.choice-card .sub { font-size: 9px; color: var(--muted); text-align: center; }
+.choice-card.selected { background: rgba(56, 232, 255, 0.16); border-color: var(--cyan); box-shadow: 0 0 14px rgba(56, 232, 255, 0.22); }
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 13px; padding: 9px 12px; margin-top: 9px; font-size: 12px; font-weight: 800;
+}
+.stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.stat-box { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 8px 6px; text-align: center; }
+.stat-val { font-size: 17px; font-weight: 900; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+.stat-lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+.cta-primary {
+  width: 100%; margin-top: 14px; padding: 13px; border: none; border-radius: 16px;
+  background: linear-gradient(135deg, #38e8ff, #10b981); color: #041016;
+  font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  box-shadow: 0 10px 26px rgba(56, 232, 255, 0.28); transition: transform 0.12s ease;
+}
+.cta-primary:active { transform: scale(0.97); }
+.cta-secondary {
+  width: 100%; margin-top: 8px; padding: 11px; border: 1px solid var(--border); border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.result-hero { text-align: center; padding: 4px 0 8px; }
+.stars-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0 4px; }
+.star-svg { width: 32px; height: 32px; color: rgba(255, 255, 255, 0.16); transition: transform 0.25s ease; }
+.star-svg.lit { color: var(--gold); filter: drop-shadow(0 0 8px rgba(240, 202, 114, 0.55)); }
+.result-title { font-size: 21px; font-weight: 900; color: #fff; }
+
+@media (max-height: 620px) {
+  .app-shell { gap: 4px; }
+  .dpad-btn { height: 38px; }
+  .hud-val { font-size: 15px; }
+  .dock-btn { padding: 4px 3px; }
+}
