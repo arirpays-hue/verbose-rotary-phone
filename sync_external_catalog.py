@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-OmniBeat Multi-Catalog & Popular External Feeds Importer (v2.0)
+OmniBeat Multi-Catalog & Popular External Feeds Importer (v2.1 — XML + JSON)
 Built-in presets for the top public HTML5 game catalogs:
   - gamemonetize     (GameMonetize HTML5 mobile feed)
   - htmlgames        (HTMLGames puzzle / card / arcade JSON catalog)
@@ -18,11 +18,12 @@ import os
 import re
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 from urllib.parse import urljoin
 
 POPULAR_PRESETS = {
     "gamemonetize": "https://gamemonetize.com/feed.php?format=0&num=40&type=html5&page=1",
-    "htmlgames": "https://www.htmlgames.com/rss/games.php?json",
+    "htmlgames": "https://www.htmlgames.com/rss/games.php",
     "gamepix": "https://feeds.gamepix.com/v2/json?sid=1&pagination=40&page=1",
     "gamedistribution": "https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=1&rewarded=all&amount=40&page=1&format=json",
 }
@@ -60,20 +61,36 @@ def clean_desc(text: str, max_len: int = 165) -> str:
     return s
 
 
+def parse_xml_feed(raw_xml: str):
+    root = ET.fromstring(raw_xml)
+    items = []
+    for node in root.findall(".//game"):
+        entry = {}
+        for child in node:
+            tag = child.tag.split("}")[-1].lower()
+            entry[tag] = (child.text or "").strip()
+        if entry.get("url"):
+            items.append(entry)
+    return items
+
+
 def fetch_json_source(src: str):
     if src.startswith("http://") or src.startswith("https://"):
         req = urllib.request.Request(
             src,
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; OmniBeatCatalogSync/2.0)",
-                "Accept": "application/json, text/plain, */*",
+                "User-Agent": "Mozilla/5.0 (compatible; OmniBeatCatalogSync/2.1)",
+                "Accept": "application/json, application/xml, text/xml, text/plain, */*",
             },
         )
         with urllib.request.urlopen(req, timeout=22) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-        return json.loads(raw)
-    with open(src, "r", encoding="utf-8") as f:
-        return json.load(f)
+            raw = resp.read().decode("utf-8", errors="replace").lstrip("\ufeff").strip()
+    else:
+        with open(src, "r", encoding="utf-8") as f:
+            raw = f.read().lstrip("\ufeff").strip()
+    if raw.startswith("<"):
+        return parse_xml_feed(raw)
+    return json.loads(raw)
 
 
 def resolve_rel_url(base_src: str, maybe_rel: str) -> str:
@@ -182,8 +199,12 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
             assets = it.get("Asset")
             cover = str(
                 it.get("coverUrl")
-                or it.get("thumb2")
+                or it.get("thumb6")
+                or it.get("thumb5")
+                or it.get("thumb8")
                 or it.get("thumb3")
+                or it.get("thumb2")
+                or it.get("thumb1")
                 or it.get("thumb")
                 or it.get("Thumb")
                 or it.get("image")
