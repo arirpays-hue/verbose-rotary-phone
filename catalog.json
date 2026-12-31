@@ -1,16 +1,16 @@
 {
   "portalName": "OmniBeat Games Cloud",
-  "updatedAt": "2026-12-31T13:46:00Z",
+  "updatedAt": "2026-12-31T13:53:27Z",
   "games": [
     {
       "id": "neon-pong-3d",
       "title": "פינג-פונג 3D בחדר",
       "titleEn": "Table Tennis 3D Room",
-      "description": "טניס שולחן 3D עם פיזיקה אמיתית (כוח משיכה 9.81, גרר אוויר, מגנוס וכוח חבטה) וחוקי ITTF רשמיים.",
-      "descriptionEn": "Realistic 3D table tennis with true 40mm ball physics, strike-force speed & official ITTF rules.",
+      "description": "טניס שולחן תלת-ממדי מהיר עם הגשות ריאליסטיות, אפקטים קוליים ו-4 רמות קושי מול AI.",
+      "descriptionEn": "Fast-paced 3D table tennis with realistic serves, live sound effects & 4 AI difficulty levels.",
       "category": "ספורט",
-      "version": "3.0.0",
-      "sizeMb": 0.4,
+      "version": "2.4.0",
+      "sizeMb": 0.39,
       "orientation": "portrait",
       "coverUrl": "games/neon-pong-3d/cover.png",
       "playUrl": "games/neon-pong-3d/index.html",
@@ -180,21 +180,6 @@
       "coverUrl": "games/tic-tac-toe-3d/cover.png",
       "playUrl": "games/tic-tac-toe-3d/index.html",
       "offlineZipUrl": "games/tic-tac-toe-3d/bundle.zip",
-      "featured": true
-    },
-    {
-      "id": "archery-3d",
-      "title": "קליעה למטרה 3D",
-      "titleEn": "OmniBeat Archery Pro 3D",
-      "description": "אינסוף מגרשי קליעה חדשים ב-4 עולמות שונים, רוח משתנה, מטרות נעות, בלוני בונוס ודו-קרב מול 4 רמות AI.",
-      "descriptionEn": "Endless procedural archery ranges across 4 worlds with live wind, moving targets, bonus balloons & 4 AI archers.",
-      "category": "ספורט",
-      "version": "1.0.0",
-      "sizeMb": 0.32,
-      "orientation": "portrait",
-      "coverUrl": "games/archery-3d/cover.png",
-      "playUrl": "games/archery-3d/index.html",
-      "offlineZipUrl": "games/archery-3d/bundle.zip",
       "featured": true
     }
   ]
