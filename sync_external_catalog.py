@@ -313,10 +313,17 @@ def fetch_source_all_pages(label: str, start_url: str, limit: int, max_pages: in
     cur_url = start_url
     page_num = 1
 
+    start_mono = time.monotonic()
     while cur_url:
         if not unlimited_pages and page_num > max_pages:
             break
         if not unlimited_items and len(added) >= limit:
+            break
+        if unlimited_pages and (time.monotonic() - start_mono) > 75.0:
+            print(f"  [{label}] reached 75s per-source time budget at page {page_num}; kept {len(added)} games")
+            break
+        if len(added) >= 6000:
+            print(f"  [{label}] reached safe 6000-game per-source file budget; kept {len(added)} games")
             break
         try:
             data, json_next = fetch_raw_source(cur_url)
