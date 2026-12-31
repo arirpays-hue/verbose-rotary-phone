@@ -109,6 +109,9 @@
   <div class="mode-tabs" id="modeTabsBar"></div>
   <div class="cats" id="catsBar"></div>
   <div class="grid" id="gamesGrid"></div>
+  <div id="loadMoreWrap" style="display:none;text-align:center;margin-top:22px;">
+    <button class="btn primary" id="loadMoreBtn">טען עוד משחקים</button>
+  </div>
   <div class="empty" id="emptyState" style="display:none;">לא נמצאו משחקים תואמים.</div>
 </main>
 
@@ -182,6 +185,69 @@ function renderCats() {
   });
 }
 
+const loadMoreWrap = document.getElementById('loadMoreWrap');
+const loadMoreBtn = document.getElementById('loadMoreBtn');
+const RENDER_BATCH_SIZE = 60;
+let filteredList = [];
+let renderedCount = 0;
+
+function createGameCard(g) {
+  const dl = isDownloadableGame(g);
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `
+    <img class="cover" loading="lazy" decoding="async" src="${g.coverUrl ? g.coverUrl + (g.coverUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1') : ''}" alt="${g.title}" onerror="this.style.opacity='0.2'" />
+    <div class="body">
+      <div class="meta">
+        <span class="tag">${g.category || 'משחק'}</span>
+        <span class="tag ${dl ? '' : 'dim'}">${dl ? 'ניתן להורדה' : 'הזרמה'}</span>
+        ${g.sizeMb ? `<span class="tag dim">${g.sizeMb} MB</span>` : ''}
+      </div>
+      <div class="title">${g.title}</div>
+      <div class="desc">${g.description || ''}</div>
+      <div class="card-foot">
+        <button class="btn primary play-btn">שחק עכשיו</button>
+        ${dl ? `<a class="btn" href="${g.offlineZipUrl}" download="${g.id}.zip">ZIP אופליין</a>` : ''}
+      </div>
+    </div>`;
+  el.querySelector('.play-btn').onclick = () => {
+    playerTitle.textContent = g.title;
+    const isExt = /^https?:\/\//i.test(g.playUrl || '');
+    playerFrame.src = isExt ? g.playUrl : (g.playUrl + (g.playUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1'));
+    playerModal.classList.add('open');
+  };
+  return el;
+}
+
+function appendNextBatch() {
+  if (renderedCount >= filteredList.length) {
+    loadMoreWrap.style.display = 'none';
+    return;
+  }
+  const end = Math.min(renderedCount + RENDER_BATCH_SIZE, filteredList.length);
+  const frag = document.createDocumentFragment();
+  for (let i = renderedCount; i < end; i++) {
+    frag.appendChild(createGameCard(filteredList[i]));
+  }
+  grid.appendChild(frag);
+  renderedCount = end;
+  const remaining = filteredList.length - renderedCount;
+  if (remaining > 0) {
+    loadMoreBtn.textContent = `טען עוד משחקים (נותרו ${remaining})`;
+    loadMoreWrap.style.display = 'block';
+  } else {
+    loadMoreWrap.style.display = 'none';
+  }
+}
+
+loadMoreBtn.addEventListener('click', appendNextBatch);
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) appendNextBatch();
+  }, { rootMargin: '400px' });
+  io.observe(loadMoreWrap);
+}
+
 function renderGames() {
   const q = searchInput.value.trim().toLowerCase();
   const list = allGames.filter(g => {
@@ -198,34 +264,11 @@ function renderGames() {
   } else if (activeSort === 'title_az') {
     list.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'he'));
   }
+  filteredList = list;
+  renderedCount = 0;
   grid.innerHTML = '';
   emptyState.style.display = list.length ? 'none' : 'block';
-  list.forEach(g => {
-    const dl = isDownloadableGame(g);
-    const el = document.createElement('div');
-    el.className = 'card';
-    el.innerHTML = `
-      <img class="cover" src="${g.coverUrl ? g.coverUrl + (g.coverUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1') : ''}" alt="${g.title}" onerror="this.style.opacity='0.2'" />
-      <div class="body">
-        <div class="meta">
-          <span class="tag">${g.category || 'משחק'}</span>
-          <span class="tag ${dl ? '' : 'dim'}">${dl ? 'ניתן להורדה' : 'הזרמה'}</span>
-          ${g.sizeMb ? `<span class="tag dim">${g.sizeMb} MB</span>` : ''}
-        </div>
-        <div class="title">${g.title}</div>
-        <div class="desc">${g.description || ''}</div>
-        <div class="card-foot">
-          <button class="btn primary play-btn">שחק עכשיו</button>
-          ${dl ? `<a class="btn" href="${g.offlineZipUrl}" download="${g.id}.zip">ZIP אופליין</a>` : ''}
-        </div>
-      </div>`;
-    el.querySelector('.play-btn').onclick = () => {
-      playerTitle.textContent = g.title;
-      const isExt = /^https?:\/\//i.test(g.playUrl || ''); playerFrame.src = isExt ? g.playUrl : (g.playUrl + (g.playUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(g.version || '1'));
-      playerModal.classList.add('open');
-    };
-    grid.appendChild(el);
-  });
+  appendNextBatch();
 }
 
 searchInput.addEventListener('input', renderGames);

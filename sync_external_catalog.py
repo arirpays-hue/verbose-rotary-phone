@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-OmniBeat Multi-Catalog & Popular External Feeds Importer (v2.1 — XML + JSON)
-Built-in presets for the top public HTML5 game catalogs:
-  - gamemonetize     (GameMonetize HTML5 mobile feed)
-  - htmlgames        (HTMLGames puzzle / card / arcade JSON catalog)
-  - gamepix          (GamePix v2 JSON feed)
-  - gamedistribution (GameDistribution v2 mobile JSON feed)
-  - all              (Pulls & merges from all 4 popular sources!)
+OmniBeat Multi-Catalog & Popular External Feeds Importer (v3.0 — Unlimited + Auto-Pagination)
+Pulls ALL available games from the top public HTML5 catalogs with zero artificial cap:
+  - gamemonetize     (GameMonetize HTML5 mobile feed — auto-paginated)
+  - htmlgames        (HTMLGames XML catalog — full library in one fetch)
+  - gamepix          (GamePix v2 JSON feed — follows next_url / page=N)
+  - gamedistribution (GameDistribution v2 mobile JSON feed — auto-paginated)
+  - all_popular      (Merges all 4 popular sources!)
 
-Also supports any custom --feed <URL or JSON file> (including secondary OmniBeat catalog.json).
+Pass --limit 0 (default) for UNLIMITED games, or a positive number to cap per source.
+Pass --max-pages 0 (default) for UNLIMITED pages (stops automatically when a source ends).
 Never overwrites your own custom games in catalog.json!
 """
 
@@ -22,10 +23,10 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urljoin
 
 POPULAR_PRESETS = {
-    "gamemonetize": "https://gamemonetize.com/feed.php?format=0&num=40&type=html5&page=1",
+    "gamemonetize": "https://gamemonetize.com/feed.php?format=0&num=100&type=html5&page=1",
     "htmlgames": "https://www.htmlgames.com/rss/games.php",
-    "gamepix": "https://feeds.gamepix.com/v2/json?sid=1&pagination=40&page=1",
-    "gamedistribution": "https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=1&rewarded=all&amount=40&page=1&format=json",
+    "gamepix": "https://feeds.gamepix.com/v2/json?sid=1&pagination=96&page=1",
+    "gamedistribution": "https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=1&rewarded=all&amount=100&page=1&format=json",
 }
 
 
@@ -74,23 +75,39 @@ def parse_xml_feed(raw_xml: str):
     return items
 
 
-def fetch_json_source(src: str):
+def fetch_raw_source(src: str):
     if src.startswith("http://") or src.startswith("https://"):
         req = urllib.request.Request(
             src,
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; OmniBeatCatalogSync/2.1)",
+                "User-Agent": "Mozilla/5.0 (compatible; OmniBeatCatalogSync/3.0)",
                 "Accept": "application/json, application/xml, text/xml, text/plain, */*",
             },
         )
-        with urllib.request.urlopen(req, timeout=22) as resp:
+        with urllib.request.urlopen(req, timeout=25) as resp:
             raw = resp.read().decode("utf-8", errors="replace").lstrip("\ufeff").strip()
     else:
         with open(src, "r", encoding="utf-8") as f:
             raw = f.read().lstrip("\ufeff").strip()
     if raw.startswith("<"):
-        return parse_xml_feed(raw)
-    return json.loads(raw)
+        return parse_xml_feed(raw), None
+    parsed = json.loads(raw)
+    next_url = None
+    if isinstance(parsed, dict):
+        nu = str(parsed.get("next_url") or "").strip()
+        if nu.startswith(("http://", "https://")):
+            next_url = nu
+    return parsed, next_url
+
+
+def compute_next_page_url(current_url: str, json_next_url, next_page_num: int):
+    if not current_url.startswith(("http://", "https://")):
+        return None
+    if json_next_url and json_next_url != current_url:
+        return json_next_url
+    if re.search(r"([?&]page=)\d+", current_url, flags=re.IGNORECASE):
+        return re.sub(r"([?&]page=)\d+", rf"\g<1>{next_page_num}", current_url, flags=re.IGNORECASE)
+    return None
 
 
 def resolve_rel_url(base_src: str, maybe_rel: str) -> str:
@@ -106,10 +123,12 @@ def resolve_rel_url(base_src: str, maybe_rel: str) -> str:
 
 def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
     out = []
+    unlimited = (limit is None or limit <= 0)
 
     # 1. Standard OmniBeat catalog.json -> { "games": [...] }
     if isinstance(data, dict) and isinstance(data.get("games"), list):
-        for i, g in enumerate(data["games"][:limit]):
+        seq = data["games"] if unlimited else data["games"][:limit]
+        for i, g in enumerate(seq):
             if not isinstance(g, dict):
                 continue
             gid = str(g.get("id") or slug_id("ext", str(g.get("title", "")), i)).strip()
@@ -140,7 +159,7 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
     if isinstance(data, dict) and isinstance(data.get("items") or data.get("data"), list):
         items = data.get("items") or data.get("data")
         for i, it in enumerate(items):
-            if len(out) >= limit:
+            if not unlimited and len(out) >= limit:
                 break
             if not isinstance(it, dict):
                 continue
@@ -172,10 +191,10 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
             })
         return out
 
-    # 3. Array Feeds: GameMonetize, HTMLGames, GameDistribution
+    # 3. Array Feeds: GameMonetize, HTMLGames (parsed XML), GameDistribution
     if isinstance(data, list):
         for i, it in enumerate(data):
-            if len(out) >= limit:
+            if not unlimited and len(out) >= limit:
                 break
             if not isinstance(it, dict):
                 continue
@@ -188,7 +207,7 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
 
             if "Md5" in it or "Asset" in it:
                 prefix = "gd"
-            elif "thumb2" in it or "name" in it:
+            elif "thumb2" in it or "thumb6" in it or "name" in it:
                 prefix = "hg"
             else:
                 prefix = "gm"
@@ -240,12 +259,60 @@ def convert_feed_to_games(data, base_src: str, limit: int, mobile_only: bool):
     return out
 
 
+def fetch_source_all_pages(label: str, start_url: str, limit: int, max_pages: int, mobile_only: bool, seen_ids: set):
+    unlimited_items = (limit is None or limit <= 0)
+    unlimited_pages = (max_pages is None or max_pages <= 0)
+    added = []
+    cur_url = start_url
+    page_num = 1
+
+    while cur_url:
+        if not unlimited_pages and page_num > max_pages:
+            break
+        if not unlimited_items and len(added) >= limit:
+            break
+        try:
+            data, json_next = fetch_raw_source(cur_url)
+        except Exception as e:
+            if page_num == 1:
+                print(f"  [{label}] skipped (fetch error: {e})")
+            else:
+                print(f"  [{label}] stopped at page {page_num} ({e}); kept {len(added)} games")
+            break
+
+        remaining = 0 if unlimited_items else (limit - len(added))
+        converted = convert_feed_to_games(data, cur_url, limit=remaining, mobile_only=mobile_only)
+        page_added = 0
+        for g in converted:
+            if g["id"] in seen_ids:
+                continue
+            seen_ids.add(g["id"])
+            added.append(g)
+            page_added += 1
+            if not unlimited_items and len(added) >= limit:
+                break
+
+        if page_added == 0:
+            break
+
+        # Stop pagination for single-file catalog.json or non-paginated feeds
+        if isinstance(data, dict) and isinstance(data.get("games"), list):
+            break
+
+        page_num += 1
+        cur_url = compute_next_page_url(cur_url, json_next, page_num)
+
+    print(f"  [{label}] imported {len(added)} games ({page_num - 1 if page_num > 1 else 1} page(s))")
+    return added
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Merge popular HTML5 game catalogs into OmniBeat catalog.json")
+    ap = argparse.ArgumentParser(description="Merge popular HTML5 game catalogs into OmniBeat catalog.json (Unlimited)")
     ap.add_argument("--catalog", default="catalog.json", help="Path to main catalog.json")
-    ap.add_argument("--preset", default="", help="Popular source preset: all | gamemonetize | htmlgames | gamepix | gamedistribution")
-    ap.add_argument("--feed", action="append", default=[], help="Custom external feed URL or local JSON file (repeatable)")
-    ap.add_argument("--limit", type=int, default=15, help="Max games to import per source (default: 15)")
+    ap.add_argument("--preset", default="", help="Popular source preset: all_popular | gamemonetize | htmlgames | gamepix | gamedistribution")
+    ap.add_argument("--feed", action="append", default=[], help="Custom external feed URL or local JSON/XML file (repeatable)")
+    ap.add_argument("--limit", type=int, default=0, help="Max games to import per source (0 = Unlimited, default: 0)")
+    ap.add_argument("--max-pages", type=int, default=0, help="Max pages per paginated source (0 = Unlimited, default: 0)")
     ap.add_argument("--replace-external", action="store_true", help="Replace previously imported external games while keeping all your own games")
     ap.add_argument("--allow-desktop", action="store_true", help="Include desktop-only games too")
     args = ap.parse_args()
@@ -257,14 +324,14 @@ def main():
     elif p in POPULAR_PRESETS:
         sources.append((p, POPULAR_PRESETS[p]))
     elif p and p != "custom":
-        raise SystemExit(f"Unknown --preset '{p}'. Use: all, gamemonetize, htmlgames, gamepix, gamedistribution")
+        raise SystemExit(f"Unknown --preset '{p}'. Use: all_popular, gamemonetize, htmlgames, gamepix, gamedistribution")
 
     for u in args.feed:
         if u and u.strip():
             sources.append(("custom", u.strip()))
 
     if not sources:
-        raise SystemExit("Error: pass --preset all (or gamemonetize/htmlgames/gamepix/gamedistribution) or --feed <URL>")
+        raise SystemExit("Error: pass --preset all_popular (or gamemonetize/htmlgames/gamepix/gamedistribution) or --feed <URL>")
 
     if os.path.exists(args.catalog):
         with open(args.catalog, "r", encoding="utf-8") as f:
@@ -280,26 +347,25 @@ def main():
     total_added = 0
 
     for label, feed_src in sources:
-        try:
-            data = fetch_json_source(feed_src)
-            converted = convert_feed_to_games(data, feed_src, limit=args.limit, mobile_only=not args.allow_desktop)
-            src_added = 0
-            for g in converted:
-                if g["id"] in seen_ids:
-                    continue
-                seen_ids.add(g["id"])
-                existing.append(g)
-                src_added += 1
-                total_added += 1
-            print(f"  [{label}] imported {src_added} games")
-        except Exception as e:
-            print(f"  [{label}] skipped (fetch error: {e})")
+        new_games = fetch_source_all_pages(
+            label=label,
+            start_url=feed_src,
+            limit=args.limit,
+            max_pages=args.max_pages,
+            mobile_only=not args.allow_desktop,
+            seen_ids=seen_ids,
+        )
+        existing.extend(new_games)
+        total_added += len(new_games)
 
     catalog["games"] = existing
     catalog["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
     with open(args.catalog, "w", encoding="utf-8") as f:
-        json.dump(catalog, f, ensure_ascii=False, indent=2)
+        if len(existing) > 400:
+            json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
+        else:
+            json.dump(catalog, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
     print(f"OK: Added {total_added} external games. Total in {args.catalog}: {len(existing)} games.")
