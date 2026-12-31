@@ -156,40 +156,16 @@ html, body {
   color: rgba(255, 255, 255, 0.38);
 }
 
-.serve-dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 9px;
-  margin-top: 2px;
-}
-
 .serve-dot {
-  width: 6.5px;
-  height: 6.5px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--accent-warm);
   box-shadow: 0 0 8px var(--accent-warm);
   opacity: 0;
-  transform: scale(0.5);
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.2s;
 }
-.serve-dot.on {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.sets-badge {
-  font-size: 10px;
-  font-weight: 900;
-  color: #fbbf24;
-  background: rgba(251, 191, 36, 0.14);
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  border-radius: 999px;
-  padding: 1px 7px;
-  letter-spacing: 0.4px;
-}
+.serve-dot.on { opacity: 1; }
 
 .rally-badge {
   font-size: 10px;
@@ -436,67 +412,4 @@ html, body {
 @media (max-height: 540px) {
   .room-telemetry { top: calc(56px + var(--safe-top)); }
   .score-num { font-size: 18px; }
-}
-
-/* Live Strike-Force Power Meter Chip */
-.power-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pwr-lbl {
-  font-size: 10px;
-  color: #94a3b8;
-}
-
-.pwr-bar {
-  width: 44px;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-  display: inline-block;
-}
-
-.pwr-fill {
-  display: block;
-  height: 100%;
-  width: 0%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #38bdf8, #34d399, #fbbf24, #ef4444);
-  transition: width 0.14s ease-out;
-}
-
-/* Dedicated ITTF Serve Toss CTA */
-.serve-cta {
-  background: linear-gradient(135deg, #f97316, #ef4444);
-  border: 1.5px solid rgba(255, 255, 255, 0.32);
-  border-radius: 999px;
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 900;
-  padding: 11px 18px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.42);
-  animation: servePulse 1.6s ease-in-out infinite;
-  white-space: nowrap;
-}
-
-.serve-cta:active {
-  transform: scale(0.94);
-}
-
-@keyframes servePulse {
-  0%, 100% { box-shadow: 0 6px 22px rgba(249, 115, 22, 0.38); }
-  50%      { box-shadow: 0 8px 30px rgba(251, 191, 36, 0.68); }
-}
-
-@media (max-width: 480px) {
-  .room-telemetry { gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 94vw; }
-  .tele-chip { font-size: 10px; padding: 2px 8px; }
 }

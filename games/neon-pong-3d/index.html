@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#080c14" />
-  <title>פינג-פונג 3D בחדר — Table Tennis 3D Pro Physics</title>
-  <link rel="stylesheet" href="style.css?v=3.0.0" />
+  <title>פינג-פונג 3D בחדר — Table Tennis 3D</title>
+  <link rel="stylesheet" href="style.css?v=2.4.0" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -21,23 +21,16 @@
       <div class="score-side">
         <span class="score-label" id="lblPlayer">אתה</span>
         <span class="score-num player" id="valPlayer">0</span>
-        <div class="serve-dots" id="dotsPlayer">
-          <span class="serve-dot" id="dotPlayer1"></span>
-          <span class="serve-dot" id="dotPlayer2"></span>
-        </div>
+        <span class="serve-dot" id="dotPlayer"></span>
       </div>
       <div class="score-mid">
-        <span class="sets-badge" id="setsBadge" style="display:none;">0 - 0</span>
         <span class="score-sep" id="scoreSep">:</span>
         <span class="rally-badge" id="rallyBadge">ראלי 0</span>
       </div>
       <div class="score-side">
         <span class="score-label" id="lblAi">AI בינוני</span>
         <span class="score-num ai" id="valAi">0</span>
-        <div class="serve-dots" id="dotsAi">
-          <span class="serve-dot" id="dotAi1"></span>
-          <span class="serve-dot" id="dotAi2"></span>
-        </div>
+        <span class="serve-dot" id="dotAi"></span>
       </div>
     </div>
 
@@ -47,27 +40,22 @@
     </div>
   </div>
 
-  <!-- Live 3D Physics & ITTF Telemetry -->
+  <!-- Live 3D Room Telemetry -->
   <div class="room-telemetry">
-    <span class="tele-chip" id="teleMode">🏆 ITTF 11</span>
+    <span class="tele-chip" id="teleMode">🏆 משחק 11</span>
     <span class="tele-chip" id="teleSpeed">0 קמ"ש</span>
     <span class="tele-chip" id="teleSpin">ספין: נקי</span>
-    <span class="tele-chip power-chip" id="telePowerWrap">
-      <span class="pwr-lbl">כוח</span>
-      <span class="pwr-bar"><span class="pwr-fill" id="telePowerFill"></span></span>
-    </span>
   </div>
 
-  <!-- Center Action / Umpire Call Banner -->
+  <!-- Center Action / Point Banner -->
   <div class="center-banner" id="centerBanner">
-    <div class="banner-title" id="bannerTitle">הגשה שלך!</div>
-    <div class="banner-sub" id="bannerSub">לחץ "זרוק הגשה" (או הקש במסך) וחבוט בכדור כך שיקפוץ בצד שלך קודם</div>
+    <div class="banner-title" id="bannerTitle">הגש את הכדור!</div>
+    <div class="banner-sub" id="bannerSub">הכדור מקפץ על השולחן — חבוט בו עם המטקה ליריב</div>
   </div>
 
-  <!-- Bottom-Right Serve Toss / Free Room Controls -->
+  <!-- Bottom-Right Free Room Extra Ball Button (Hidden in Match/Targets) -->
   <div class="action-cluster">
     <div class="mini-actions">
-      <button id="btnServeToss" class="serve-cta" style="display:none;">🎾 זרוק הגשה</button>
       <button id="btnExtraBall" class="glass-pill" style="display:none;">➕ כדור נוסף</button>
     </div>
   </div>
@@ -76,34 +64,29 @@
   <div class="modal-backdrop" id="menuModal">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">🏓 פינג-פונג 3D — פיזיקה אמיתית</div>
+        <div class="modal-title">🏓 פינג-פונג 3D בחדר</div>
         <button id="btnCloseMenu" class="glass-pill icon-only" title="סגור">✕</button>
       </div>
       <div class="modal-subtitle">
-        מנוע פיזיקה מציאותי (כדור 40mm 2.7g, כוח משיכה 9.81, גרר אוויר ריבועי, אפקט מגנוס וקפיצה ריאליסטית) עם חוקי ITTF רשמיים.
+        טניס שולחן תלת-ממדי מהיר עם פיזיקת ספין מלאה, 4 מנועי AI נפרדים ותנועה חופשית בחדר.
       </div>
 
       <div class="section-label">מצב משחק</div>
-      <div class="choice-grid grid-2" id="modeGrid">
+      <div class="choice-grid" id="modeGrid">
         <button class="choice-btn selected" data-mode="match">
           <span class="ico">🏆</span>
-          <span class="lbl">מערכה 11 (ITTF)</span>
-          <span class="desc">חוקים רשמיים • 2 הגשות</span>
-        </button>
-        <button class="choice-btn" data-mode="match3">
-          <span class="ico">🥇</span>
-          <span class="lbl">טוב מ-3 מערכות</span>
-          <span class="desc">ראשון ל-2 • חוקי אליפות</span>
+          <span class="lbl">משחק 11</span>
+          <span class="desc">מול מנוע AI</span>
         </button>
         <button class="choice-btn" data-mode="freeroom">
           <span class="ico">🏠</span>
           <span class="lbl">חדר חופשי</span>
-          <span class="desc">אימון והקפצות בפיזיקה מלאה</span>
+          <span class="desc">זרוק והקפץ בכל החדר</span>
         </button>
         <button class="choice-btn" data-mode="targets">
           <span class="ico">🎯</span>
           <span class="lbl">מטרות 3D</span>
-          <span class="desc">דיוק, כוח וספין באוויר</span>
+          <span class="desc">שיאים וטבעות באוויר</span>
         </button>
       </div>
 
@@ -142,16 +125,15 @@
       </div>
 
       <div class="tips-box">
-        <b>פיזיקה וחוקי פינג-פונג אמיתיים (ITTF):</b><br/>
-        • <b>מהירות לפי כוח החבטה:</b> חבטה עדינה = חסימה/דרופ-שוט קצר, משיכה מהירה למעלה = טופ-ספין מתעקל, מכה חזקה מדי ללא ספין תעוף החוצה.<br/>
-        • <b>חוק הגשה רשמי:</b> לחץ <b>"זרוק הגשה"</b> (או הקש במסך / רווח) לזריקה אנכית מעל 16 ס"מ, וחבוט כך שהכדור <b>יקפוץ בצד שלך קודם</b> ואז בצד היריב. נגיעה ברשת בהגשה תקינה = <b>LET (הגשה חוזרת)</b>.<br/>
-        • <b>חוקי ראלי:</b> אסור לחבוט באוויר לפני קפיצה בצד שלך (וולי), קפיצה כפולה מפסידה נקודה, 2 הגשות לכל שחקן ו-1 לכל צד משוויון 10-10.
+        <b>איך משחקים:</b><br/>
+        • <b>גרירה על המסך / עכבר:</b> הזזת המטקה בכל רחבי החדר וחבטה עם טופ-ספין, בק-ספין או סייד-ספין.<br/>
+        • <b>הגשה אוטומטית על השולחן:</b> הכדור מקפץ על השולחן עד שתחבוט בו עם המטקה אל היריב (ובחדר חופשי חוזר אוטומטית לשולחן כשהוא נעצר).
       </div>
 
       <button id="btnStartPlay" class="primary-cta">🚀 התחל לשחק עכשיו</button>
     </div>
   </div>
 
-  <script src="engine3d.js?v=3.0.0"></script>
+  <script src="engine3d.js?v=2.4.0"></script>
 </body>
 </html>
