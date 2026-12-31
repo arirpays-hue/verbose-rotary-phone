@@ -38,6 +38,12 @@
     padding: 11px 16px; border-radius: 14px; font-size: 14px; outline: none;
   }
   input[type=search]:focus { border-color: var(--accent); }
+  select.sort-select {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; outline: none; cursor: pointer;
+  }
+  select.sort-select:focus { border-color: var(--accent); }
+  .mode-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
   .chip {
     background: var(--card); border: 1px solid var(--border); color: var(--muted);
@@ -93,7 +99,14 @@
 <main>
   <div class="toolbar">
     <input id="searchInput" type="search" placeholder="חפש משחק לפי שם או תיאור..." />
+    <select id="sortSelect" class="sort-select" aria-label="מיון משחקים">
+      <option value="default">מיון: ברירת מחדל</option>
+      <option value="downloadable_first">מיון: ניתנים להורדה קודם</option>
+      <option value="stream_first">מיון: מוזרמים קודם</option>
+      <option value="title_az">מיון: לפי שם (א-ת)</option>
+    </select>
   </div>
+  <div class="mode-tabs" id="modeTabsBar"></div>
   <div class="cats" id="catsBar"></div>
   <div class="grid" id="gamesGrid"></div>
   <div class="empty" id="emptyState" style="display:none;">לא נמצאו משחקים תואמים.</div>
@@ -110,13 +123,41 @@
 
 <script>
 const grid = document.getElementById('gamesGrid');
+const modeTabsBar = document.getElementById('modeTabsBar');
 const catsBar = document.getElementById('catsBar');
 const emptyState = document.getElementById('emptyState');
 const searchInput = document.getElementById('searchInput');
+const sortSelect = document.getElementById('sortSelect');
 const playerModal = document.getElementById('playerModal');
 const playerFrame = document.getElementById('playerFrame');
 const playerTitle = document.getElementById('playerTitle');
-let allGames = [], activeCat = 'הכל';
+let allGames = [], activeCat = 'הכל', activeMode = 'all', activeSort = 'default';
+
+function isDownloadableGame(g) {
+  return !g.externalFeed &&
+    !/^https?:\/\//i.test(g.playUrl || '') &&
+    !/^(gm|hg|gpx|gd|ext)_/i.test(g.id || '') &&
+    !!g.offlineZipUrl &&
+    /\.zip(\?|$)/i.test(g.offlineZipUrl);
+}
+
+function renderModeTabs() {
+  const dlCount = allGames.filter(isDownloadableGame).length;
+  const stCount = allGames.length - dlCount;
+  const modes = [
+    { id: 'all', label: `הכל (${allGames.length})` },
+    { id: 'downloadable', label: `ניתנים להורדה (${dlCount})` },
+    { id: 'stream', label: `מוזרמים (${stCount})` }
+  ];
+  modeTabsBar.innerHTML = '';
+  modes.forEach(m => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (m.id === activeMode ? ' active' : '');
+    b.textContent = m.label;
+    b.onclick = () => { activeMode = m.id; renderModeTabs(); renderGames(); };
+    modeTabsBar.appendChild(b);
+  });
+}
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -144,13 +185,23 @@ function renderCats() {
 function renderGames() {
   const q = searchInput.value.trim().toLowerCase();
   const list = allGames.filter(g => {
+    const dl = isDownloadableGame(g);
+    const modeOk = activeMode === 'all' || (activeMode === 'downloadable' ? dl : !dl);
     const catOk = activeCat === 'הכל' || g.category === activeCat;
     const txt = `${g.title || ''} ${g.titleEn || ''} ${g.description || ''} ${g.category || ''}`.toLowerCase();
-    return catOk && (!q || txt.includes(q));
+    return modeOk && catOk && (!q || txt.includes(q));
   });
+  if (activeSort === 'downloadable_first') {
+    list.sort((a, b) => Number(isDownloadableGame(b)) - Number(isDownloadableGame(a)));
+  } else if (activeSort === 'stream_first') {
+    list.sort((a, b) => Number(!isDownloadableGame(b)) - Number(!isDownloadableGame(a)));
+  } else if (activeSort === 'title_az') {
+    list.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'he'));
+  }
   grid.innerHTML = '';
   emptyState.style.display = list.length ? 'none' : 'block';
   list.forEach(g => {
+    const dl = isDownloadableGame(g);
     const el = document.createElement('div');
     el.className = 'card';
     el.innerHTML = `
@@ -158,14 +209,14 @@ function renderGames() {
       <div class="body">
         <div class="meta">
           <span class="tag">${g.category || 'משחק'}</span>
-          <span class="tag dim">v${g.version || '1.0'}</span>
+          <span class="tag ${dl ? '' : 'dim'}">${dl ? 'ניתן להורדה' : 'הזרמה'}</span>
           ${g.sizeMb ? `<span class="tag dim">${g.sizeMb} MB</span>` : ''}
         </div>
         <div class="title">${g.title}</div>
         <div class="desc">${g.description || ''}</div>
         <div class="card-foot">
           <button class="btn primary play-btn">שחק עכשיו</button>
-          ${(!g.externalFeed && !/^https?:\/\//i.test(g.playUrl || '') && !/^(gm|hg|gpx|gd|ext)_/i.test(g.id || '') && g.offlineZipUrl && /\.zip(\?|$)/i.test(g.offlineZipUrl)) ? `<a class="btn" href="${g.offlineZipUrl}" download="${g.id}.zip">ZIP אופליין</a>` : ''}
+          ${dl ? `<a class="btn" href="${g.offlineZipUrl}" download="${g.id}.zip">ZIP אופליין</a>` : ''}
         </div>
       </div>`;
     el.querySelector('.play-btn').onclick = () => {
@@ -178,12 +229,14 @@ function renderGames() {
 }
 
 searchInput.addEventListener('input', renderGames);
+sortSelect.addEventListener('change', () => { activeSort = sortSelect.value; renderGames(); });
 
 fetch('catalog.json?t=' + Date.now())
   .then(r => r.json())
   .then(data => {
     if (data.portalName) document.getElementById('portalTitle').textContent = data.portalName;
     allGames = Array.isArray(data.games) ? data.games : [];
+    renderModeTabs();
     renderCats();
     renderGames();
   })
