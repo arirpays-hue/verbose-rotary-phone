@@ -21,9 +21,14 @@ on:
         default: ''
         type: string
       limit_per_source:
-        description: 'Max games per source'
+        description: 'Max games per source (0 = Unlimited)'
         required: false
-        default: '15'
+        default: '0'
+        type: string
+      max_pages_per_source:
+        description: 'Max pages per paginated source (0 = Unlimited / all pages)'
+        required: false
+        default: '0'
         type: string
       replace_external:
         description: 'Replace old imported external games (keeps all your own games)'
@@ -46,17 +51,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Sync popular games into catalog.json
+      - name: Sync unlimited popular games into catalog.json
         env:
           PRESET: ${{ github.event.inputs.popular_source }}
           CUSTOM_URL: ${{ github.event.inputs.custom_feed_url }}
           LIMIT: ${{ github.event.inputs.limit_per_source }}
+          MAX_PAGES: ${{ github.event.inputs.max_pages_per_source }}
           REPLACE_FLAG: ${{ github.event.inputs.replace_external == 'true' && '--replace-external' || '' }}
         run: |
           if [ "$PRESET" = "custom" ]; then
-            python3 sync_external_catalog.py --catalog catalog.json --feed "$CUSTOM_URL" --limit "$LIMIT" $REPLACE_FLAG
+            python3 sync_external_catalog.py --catalog catalog.json --feed "$CUSTOM_URL" --limit "$LIMIT" --max-pages "$MAX_PAGES" $REPLACE_FLAG
           else
-            python3 sync_external_catalog.py --catalog catalog.json --preset "$PRESET" --limit "$LIMIT" $REPLACE_FLAG
+            python3 sync_external_catalog.py --catalog catalog.json --preset "$PRESET" --limit "$LIMIT" --max-pages "$MAX_PAGES" $REPLACE_FLAG
           fi
 
       - name: Commit updated catalog.json
@@ -64,5 +70,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add catalog.json
-          git diff --cached --quiet || git commit -m "Sync popular games into catalog.json"
+          git diff --cached --quiet || git commit -m "Sync unlimited popular games into catalog.json"
           git push
